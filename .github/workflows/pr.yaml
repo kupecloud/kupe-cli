@@ -25,6 +25,7 @@ on:
       - "**.yaml"
       - "**.yml"
       - ".pre-commit-config.yaml"
+      - ".nvmrc"
       - ".golangci.yaml"
       - ".goreleaser.yaml"
       - ".markdownlint-cli2.yaml"

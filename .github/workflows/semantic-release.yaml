@@ -2,10 +2,9 @@ name: Semantic Release
 
 # Repository-owned copy of kupecloud/github-workflows semantic-release.yaml at
 # 98b8368 (v2.4.0). That repository is private, so this public repository can
-# no longer call it (kupecloud/github-workflows#14). Steps, action pins,
-# semantic-release 24 and the plugin list are unchanged. The one difference:
-# the shared default release config it downloaded is now committed as
-# .releaserc.json (byte-identical to releaserc-default.json at 98b8368).
+# no longer call it (kupecloud/github-workflows#14). The shared default
+# release config is committed as .releaserc.json. Keep the Node.js version
+# below in sync with .nvmrc, which the gate workflow exercises.
 
 on:
   workflow_call:
@@ -42,7 +41,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.0
         with:
-          node-version: "22"
+          node-version: "24.21.0"
 
       - name: Check repository release configuration
         run: test -f .releaserc.json

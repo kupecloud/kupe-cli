@@ -105,7 +105,9 @@ repos:
         entry: bash .github/hooks/go-env.sh bash .github/hooks/go-unit-tests.sh
         language: system
         pass_filenames: false
-        files: ^(.*\.go|go\.(mod|sum)|.*/testdata/.*|\.github/hooks/go-unit-tests\.sh)$
+        # The Makefile is an input of every go-env.sh hook: `make go-env` sets
+        # the toolchain they run on.
+        files: ^(.*\.go|go\.(mod|sum)|.*/testdata/.*|Makefile|\.github/hooks/(go-env|go-unit-tests)\.sh)$
         stages:
           - manual
       - id: go-mod-tidy
@@ -113,7 +115,7 @@ repos:
         entry: bash .github/hooks/go-env.sh bash .github/hooks/go-mod-tidy.sh
         language: system
         pass_filenames: false
-        files: ^(.*\.go|go\.(mod|sum)|\.github/hooks/go-mod-tidy\.sh)$
+        files: ^(.*\.go|go\.(mod|sum)|Makefile|\.github/hooks/(go-env|go-mod-tidy)\.sh)$
         stages:
           - manual
       # The live suite sits behind the `live` build tag, so `go vet ./...`
@@ -123,7 +125,7 @@ repos:
         entry: bash .github/hooks/go-env.sh bash -c 'GOWORK=off go vet -tags=live ./test/live/...'
         language: system
         pass_filenames: false
-        files: ^(.*\.go|go\.(mod|sum))$
+        files: ^(.*\.go|go\.(mod|sum)|Makefile)$
         stages:
           - manual
 

@@ -26,6 +26,18 @@ on:
         required: false
         default: ""
         type: string
+      pr-changed-files:
+        description: >-
+          On `pull_request`, replace `--all-files` in pre-commit-args with
+          `--from-ref`/`--to-ref` over the pull request's own changes, so hooks
+          see only the files it changed and a `pass_filenames: false` hook runs
+          only when a file it matches changed. A pull request that changes
+          `.pre-commit-config.yaml` or anything under `.github/` still runs
+          every hook over every file, as do pushes (the backstop on main).
+          Same rules as github-workflows pre-commit-gates.yaml.
+        required: false
+        default: true
+        type: boolean
       paths:
         description: |
           Optional newline-separated git pathspecs. When set, the `changed`
@@ -54,8 +66,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history only when the path filter has to diff base and head.
-          fetch-depth: ${{ inputs.paths != '' && '0' || '1' }}
+          # Full history only when the path filter has to diff base and head;
+          # depth 2 (the merge commit and both parents) when only the hook
+          # scope needs the pull request's diff.
+          fetch-depth: ${{ inputs.paths != '' && '0' || (inputs.pr-changed-files && github.event_name == 'pull_request') && '2' || '1' }}
 
       - name: Detect changed paths
         id: changes
@@ -102,6 +116,48 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Choose hook scope
+        id: scope
+        shell: bash
+        env:
+          PR_CHANGED_FILES: ${{ inputs.pr-changed-files }}
+        run: |
+          set -euo pipefail
+          # A pull request's checkout is its merge commit: parent 1 is the base
+          # it merges into, so base..HEAD is exactly what the pull request
+          # changes. Anything else (a push, a non-merge checkout, a change to
+          # the hook config or the workflows) runs every file.
+          full() {
+            echo "mode=all" >> "$GITHUB_OUTPUT"
+            echo "Hooks run over every file: $1"
+          }
+          if [ "$PR_CHANGED_FILES" != "true" ]; then
+            full "pr-changed-files is off"
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            full "event is $GITHUB_EVENT_NAME"
+            exit 0
+          fi
+          if ! git rev-parse -q --verify 'HEAD^2^{commit}' > /dev/null \
+            || ! base="$(git rev-parse -q --verify 'HEAD^1^{commit}')"; then
+            full "the checkout is not a pull request merge commit"
+            exit 0
+          fi
+          if ! changed="$(git diff --name-only "$base" HEAD)"; then
+            full "cannot diff the pull request against its base"
+            exit 0
+          fi
+          if grep -qE '^(\.pre-commit-config\.yaml|\.github/)' <<< "$changed"; then
+            full "the pull request changes .pre-commit-config.yaml or .github/"
+            exit 0
+          fi
+          {
+            echo "mode=changed"
+            echo "from=$base"
+          } >> "$GITHUB_OUTPUT"
+          echo "Hooks run over the $(grep -c . <<< "$changed" || true) file(s) this pull request changes (base $base)."
+
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.0
         with:
@@ -136,6 +192,8 @@ jobs:
         shell: bash
         env:
           PRE_COMMIT_ARGS: ${{ inputs.pre-commit-args }}
+          SCOPE: ${{ steps.scope.outputs.mode }}
+          FROM_REF: ${{ steps.scope.outputs.from }}
           SKIP: ${{ inputs.skip }}
           PRE_COMMIT_COLOR: always
         run: |
@@ -143,6 +201,17 @@ jobs:
           # pre-commit-args is shell words, parsed with eval: callers must pass
           # a literal, never event data.
           eval "args=($PRE_COMMIT_ARGS)"
+          if [ "$SCOPE" = "changed" ]; then
+            scoped=()
+            for a in "${args[@]}"; do
+              if [ "$a" = "--all-files" ] || [ "$a" = "-a" ]; then
+                scoped+=(--from-ref "$FROM_REF" --to-ref HEAD)
+              else
+                scoped+=("$a")
+              fi
+            done
+            args=("${scoped[@]}")
+          fi
           if [ -n "$SKIP" ]; then
             echo "::warning::Skipping hooks in CI: $SKIP"
           fi
@@ -155,6 +224,7 @@ jobs:
           OUTCOME: ${{ steps.pre-commit.outcome }}
           SKIP: ${{ inputs.skip }}
           CHANGED: ${{ steps.changes.outputs.changed }}
+          SCOPE: ${{ steps.scope.outputs.mode }}
         run: |
           set -euo pipefail
           {
@@ -170,4 +240,5 @@ jobs:
             fi
             echo ""
             echo "Paths changed: \`${CHANGED:-unknown}\`"
+            echo "Hook scope: \`${SCOPE:-unknown}\` (changed = this pull request's files only)"
           } >> "$GITHUB_STEP_SUMMARY"

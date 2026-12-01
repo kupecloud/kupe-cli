@@ -9,7 +9,9 @@ on:
       - main
     # Every file a hook reads: Go code and modules, workflows
     # and hook scripts, configs the hooks use, and the text files that the
-    # whitespace, codespell, markdownlint and secret hooks check.
+    # whitespace, codespell, markdownlint and secret hooks check. docs/ and
+    # the top-level *.md are docs.yaml's: a docs-only pull request runs only
+    # that light job. Keep the two lists in step.
     paths:
       - "go.mod"
       - "go.sum"
@@ -18,9 +20,7 @@ on:
       - "internal/**"
       - "test/**"
       - "scripts/**"
-      - "docs/**"
       - ".github/**"
-      - "**.md"
       - "**.json"
       - "**.yaml"
       - "**.yml"

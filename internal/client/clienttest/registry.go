@@ -3,6 +3,7 @@ package clienttest
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -49,7 +50,7 @@ func (f *Fake) Registries() client.ResourceAPI[client.Registry, client.CreateReg
 		name: func(req client.CreateRegistryRequest) string { return req.Name },
 		build: func(req client.CreateRegistryRequest) *client.Registry {
 			f.RegistryCreates = append(f.RegistryCreates, req)
-			return &client.Registry{
+			return &client.Registry{Tags: maps.Clone(req.Tags),
 				Name:               req.Name,
 				StorageLimit:       req.StorageLimit,
 				DeletionProtection: req.DeletionProtection == nil || *req.DeletionProtection,
@@ -57,6 +58,9 @@ func (f *Fake) Registries() client.ResourceAPI[client.Registry, client.CreateReg
 			}
 		},
 		apply: func(r *client.Registry, patch client.PatchRegistryRequest) {
+			if patch.Tags != nil {
+				r.Tags = maps.Clone(*patch.Tags)
+			}
 			f.RegistryPatches = append(f.RegistryPatches, patch)
 			if patch.StorageLimit != nil {
 				r.StorageLimit = *patch.StorageLimit
@@ -96,7 +100,7 @@ func (f *Fake) RegistryBindings(registry string) client.ResourceAPI[client.Regis
 			if secretName == "" {
 				secretName = defaultPushSecretName
 			}
-			return &client.RegistryBinding{
+			return &client.RegistryBinding{Tags: maps.Clone(req.Tags),
 				Name:           req.Name,
 				Registry:       registry,
 				Cluster:        req.Cluster,
@@ -106,6 +110,9 @@ func (f *Fake) RegistryBindings(registry string) client.ResourceAPI[client.Regis
 			}
 		},
 		apply: func(b *client.RegistryBinding, patch client.PatchRegistryBindingRequest) {
+			if patch.Tags != nil {
+				b.Tags = maps.Clone(*patch.Tags)
+			}
 			f.RegistryBindingPatches = append(f.RegistryBindingPatches, patch)
 			if patch.PushNamespaces != nil {
 				b.PushNamespaces = slices.Clone(*patch.PushNamespaces)

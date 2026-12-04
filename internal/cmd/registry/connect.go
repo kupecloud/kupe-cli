@@ -88,6 +88,7 @@ func validateSecretName(name string) error {
 }
 
 type connectOpts struct {
+	tags           []string
 	pushNamespaces []string
 	secretName     string
 	wait           bool
@@ -137,6 +138,10 @@ default the command waits until the connection is Ready.`,
 			if err != nil {
 				return err
 			}
+			tags, err := cmdutil.ParseTagFlags(opts.tags)
+			if err != nil {
+				return err
+			}
 			api, err := f.Client()
 			if err != nil {
 				return err
@@ -145,7 +150,7 @@ default the command waits until the connection is Ready.`,
 			if err != nil {
 				return translateRegistryErr(err)
 			}
-			b, _, err := api.RegistryBindings(client.RegistryName).Create(cmd.Context(), client.CreateRegistryBindingRequest{
+			b, _, err := api.RegistryBindings(client.RegistryName).Create(cmd.Context(), client.CreateRegistryBindingRequest{Tags: tags,
 				Name: cluster, Cluster: cluster, PushNamespaces: opts.pushNamespaces, SecretName: opts.secretName,
 			})
 			if err != nil {
@@ -165,6 +170,7 @@ default the command waits until the connection is Ready.`,
 			return nil
 		},
 	}
+	cmdutil.AddTagFlag(cmd, &opts.tags, "cluster connection")
 	cmd.Flags().StringArrayVar(&opts.pushNamespaces, "push-namespace", nil, "Namespace inside the cluster that gets a push Secret; repeat for each, up to 10")
 	cmd.Flags().StringVar(&opts.secretName, "secret-name", "", "Name of the push Secret in each push namespace (default kupe-registry-push); cannot change later")
 	cmd.Flags().BoolVar(&opts.wait, "wait", true, "Wait for the connection to be Ready before returning")
@@ -333,6 +339,7 @@ namespaces, and rotate their credentials. Connect a cluster with
 	cmd.AddCommand(newConnectionGetCmd(f))
 	cmd.AddCommand(newConnectionUpdateCmd(f))
 	cmd.AddCommand(newConnectionRotateCmd(f))
+	cmd.AddCommand(newConnectionTagCmd(f))
 	return cmd
 }
 

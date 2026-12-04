@@ -32,6 +32,7 @@ their definitions.`,
 	cmd.AddCommand(newGetCmd(f))
 	cmd.AddCommand(newCreateCmd(f))
 	cmd.AddCommand(newUpdateCmd(f))
+	cmd.AddCommand(newTagCmd(f))
 	cmd.AddCommand(newDeleteCmd(f))
 	cmd.AddCommand(newRefreshCmd(f))
 	cmd.AddCommand(newWaitCmd(f))

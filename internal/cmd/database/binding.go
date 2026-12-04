@@ -41,6 +41,7 @@ and dedicated credentials can be turned on with "binding update".`,
 	}
 
 	cmd.AddCommand(newBindingAddCmd(f))
+	cmd.AddCommand(newBindingTagCmd(f))
 	cmd.AddCommand(newBindingRotateCredentialsCmd(f))
 	cmd.AddCommand(newBindingListCmd(f))
 	cmd.AddCommand(newBindingGetCmd(f))
@@ -50,6 +51,7 @@ and dedicated credentials can be turned on with "binding update".`,
 }
 
 type bindingAddOpts struct {
+	tags            []string
 	logicalDatabase string
 	addedLogical    bool
 	dedicated       bool
@@ -136,6 +138,10 @@ pass --name or --secret-name. The selector cannot change later.`,
 			if err != nil {
 				return err
 			}
+			tags, err := cmdutil.ParseTagFlags(opts.tags)
+			if err != nil {
+				return err
+			}
 			api, err := f.Client()
 			if err != nil {
 				return err
@@ -165,7 +171,7 @@ pass --name or --secret-name. The selector cannot change later.`,
 						WithHint("pass a shorter one with --name")
 				}
 			}
-			b, err := api.CreateDatabaseBinding(cmd.Context(), database, client.CreateDatabaseBindingRequest{
+			b, err := api.CreateDatabaseBinding(cmd.Context(), database, client.CreateDatabaseBindingRequest{Tags: tags,
 				LogicalDatabase: opts.logicalDatabase,
 				Name:            name,
 				Cluster:         opts.cluster,
@@ -191,6 +197,7 @@ pass --name or --secret-name. The selector cannot change later.`,
 		},
 	}
 
+	cmdutil.AddTagFlag(cmd, &opts.tags, "database binding")
 	cmd.Flags().StringVar(&opts.logicalDatabase, "logical-database", "", "PostgreSQL database to bind (default the first database)")
 	cmd.Flags().StringVar(&opts.cluster, "cluster", "", "Cluster to bind into (required)")
 	cmd.Flags().StringArrayVar(&opts.namespaces, "namespace", nil, "Namespace inside the cluster that receives the Service and Secret; repeat for each namespace, up to 10 (required)")

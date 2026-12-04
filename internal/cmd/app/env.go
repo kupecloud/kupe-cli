@@ -19,7 +19,7 @@ import (
 )
 
 func envService(parent string) cmdutil.Service[client.AppEnvironment, client.CreateAppEnvironmentRequest, client.PatchAppEnvironmentRequest] {
-	return cmdutil.Service[client.AppEnvironment, client.CreateAppEnvironmentRequest, client.PatchAppEnvironmentRequest]{Noun: "environment", API: func(api client.Interface) client.ResourceAPI[client.AppEnvironment, client.CreateAppEnvironmentRequest, client.PatchAppEnvironmentRequest] {
+	return cmdutil.Service[client.AppEnvironment, client.CreateAppEnvironmentRequest, client.PatchAppEnvironmentRequest]{Tags: func(item *client.AppEnvironment) map[string]string { return item.Tags }, Noun: "environment", API: func(api client.Interface) client.ResourceAPI[client.AppEnvironment, client.CreateAppEnvironmentRequest, client.PatchAppEnvironmentRequest] {
 		return api.AppEnvironments(parent)
 	}, Phase: func(e *client.AppEnvironment) string {
 		if e.Status == nil {
@@ -97,7 +97,7 @@ confirm, or use --yes. By default, wait until it is gone.`}, ConfirmByName: true
 		}
 		cmd.AddCommand(child)
 	}
-	cmd.AddCommand(newEnvWriteCmd(f, false), newEnvWriteCmd(f, true))
+	cmd.AddCommand(newEnvWriteCmd(f, false), newEnvWriteCmd(f, true), newEnvTagCmd(f))
 	return cmd
 }
 
@@ -112,6 +112,7 @@ type envOptions struct {
 
 func newEnvWriteCmd(f *cli.Factory, update bool) *cobra.Command {
 	o := &envOptions{}
+	var tags []string
 	verb := "create"
 	if update {
 		verb = "update"
@@ -156,9 +157,19 @@ the environment settles. --wait=false returns as soon as the change is accepted.
 			return err
 		}
 		if !update {
+			userTags, err := cmdutil.ParseTagFlags(tags)
+			if err != nil {
+				return err
+			}
 			req, err := o.build(cmd, nil, file, name)
 			if err != nil {
 				return err
+			}
+			if req.Tags == nil && len(userTags) > 0 {
+				req.Tags = map[string]string{}
+			}
+			for key, value := range userTags {
+				req.Tags[key] = value
 			}
 			api, err := f.Client()
 			if err != nil {
@@ -233,6 +244,9 @@ the environment settles. --wait=false returns as soon as the change is accepted.
 		}
 		return renderEnvironmentWrite(cmd, f, api, parent, name, verb, o, format, updated, previous)
 	}}
+	if !update {
+		cmdutil.AddTagFlag(cmd, &tags, "app environment")
+	}
 	cmd.Flags().StringVarP(&o.file, "file", "f", "", "Read a YAML or JSON environment specification (- for stdin)")
 	cmd.Flags().StringVar(&o.cluster, "cluster", "", "Cluster for this environment (create only)")
 	cmd.Flags().StringVar(&o.image, "image", "", "Image digest reference")

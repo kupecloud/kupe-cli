@@ -7,6 +7,7 @@ package clienttest
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +25,11 @@ import (
 // a real API from the command's perspective. A caller can also override any
 // method by setting a per-method error field.
 type Fake struct {
+	ClusterCreates []client.CreateClusterRequest
+	ClusterPatches []client.PatchClusterRequest
+	SecretCreates  []client.CreateSecretRequest
+	SecretPatches  []client.PatchSecretRequest
+	BindingCreates []client.CreateDatabaseBindingRequest
 	// ListTagFilters records each list call's predicates by call name; no matching is done.
 	ListTagFilters      map[string][][]string
 	mu                  sync.Mutex
@@ -521,7 +527,8 @@ func (f *Fake) CreateSecret(_ context.Context, req client.CreateSecretRequest) (
 	if _, exists := f.Secrets[req.Name]; exists {
 		return nil, "", &client.APIError{StatusCode: 409, Message: "secret already exists"}
 	}
-	s := &client.Secret{
+	f.SecretCreates = append(f.SecretCreates, req)
+	s := &client.Secret{Tags: maps.Clone(req.Tags),
 		Name:       req.Name,
 		SecretPath: req.SecretPath,
 		Sync:       req.Sync,
@@ -542,6 +549,10 @@ func (f *Fake) UpdateSecret(_ context.Context, name, _ string, req client.PatchS
 	s, ok := f.Secrets[name]
 	if !ok {
 		return nil, "", &client.APIError{StatusCode: 404, Message: "secret not found"}
+	}
+	f.SecretPatches = append(f.SecretPatches, req)
+	if req.Tags != nil {
+		s.Tags = maps.Clone(*req.Tags)
 	}
 	if req.Sync != nil {
 		s.Sync = *req.Sync
@@ -583,6 +594,9 @@ func (f *Fake) DeleteSecret(_ context.Context, name string) error {
 
 // applyDatabasePatch merges a patch into a stored database as the API does.
 func applyDatabasePatch(db *client.Database, patch client.PatchDatabaseRequest) {
+	if patch.Tags != nil {
+		db.Tags = maps.Clone(*patch.Tags)
+	}
 	if patch.Postgres != nil {
 		if db.Postgres == nil {
 			db.Postgres = &client.DatabasePostgres{}
@@ -734,7 +748,8 @@ func (f *Fake) CreateDatabaseBinding(_ context.Context, database string, req cli
 	if _, exists := f.DatabaseBindings[req.Name]; exists {
 		return nil, &client.APIError{StatusCode: 409, Message: "binding already exists"}
 	}
-	b := &client.DatabaseBinding{
+	f.BindingCreates = append(f.BindingCreates, req)
+	b := &client.DatabaseBinding{Tags: maps.Clone(req.Tags),
 		LogicalDatabase: req.LogicalDatabase,
 		Name:            req.Name,
 		Database:        database,
@@ -780,6 +795,9 @@ func (f *Fake) UpdateDatabaseBindingRMW(_ context.Context, database, name string
 		return nil, f.UpdateDatabaseBindingErr
 	}
 	f.BindingPatches = append(f.BindingPatches, *patch)
+	if patch.Tags != nil {
+		b.Tags = maps.Clone(*patch.Tags)
+	}
 	if patch.Namespaces != nil {
 		b.Namespaces = slices.Clone(patch.Namespaces)
 	}

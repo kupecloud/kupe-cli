@@ -138,6 +138,7 @@ What runs:
 | `tenant_delete_test.go` | `tenant delete` local refusals; full deletion of a throwaway tenant gated on `KUPE_LIVE_DELETE_TENANT=<name>` + an owner OIDC token |
 | `plan_test.go` | `plan list/get` (unauthenticated) |
 | `apikey_test.go` | `apikey create/list/delete` round-trip |
+| `tags_test.go` | `TestLiveTags`: tagged secret create, set/remove/clear, filtering against an untagged sibling and readonly denial; engineer-run against `kupe-test` after kupe-api TAG-2..4 deploy, with cleanup via `t.Cleanup` |
 | `secret_test.go` | `secret create/list/get/update/delete` and versioned values set/get/purge round-trips |
 | `member_test.go` | `member list` (no mutation — shared org state) |
 | `invoice_test.go` | `invoice list/get` |

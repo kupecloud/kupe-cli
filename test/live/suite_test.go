@@ -135,11 +135,18 @@ type cliResult struct {
 // can verify both success and failure paths cleanly.
 func runCLI(t *testing.T, args ...string) cliResult {
 	t.Helper()
+	return runCLIWithToken(t, apiToken, args...)
+}
+
+// runCLIWithToken exercises permissions without putting the bearer in argv or
+// failure messages. Callers must also check that this token is not in output.
+func runCLIWithToken(t *testing.T, bearer string, args ...string) cliResult {
+	t.Helper()
 
 	cmd := exec.Command(binaryPath, args...) //#nosec G204 -- args are fixed test inputs
 	cmd.Env = append(os.Environ(),
 		"KUPE_API_URL="+apiBaseURL,
-		"KUPE_API_TOKEN="+apiToken,
+		"KUPE_API_TOKEN="+bearer,
 		"KUPE_TENANT="+testTenant,
 		// Force plain stdout/no-color even if the runner has TTY.
 		"NO_COLOR=1",

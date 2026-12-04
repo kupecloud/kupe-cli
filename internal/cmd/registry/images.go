@@ -10,6 +10,7 @@ import (
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
 	"github.com/kupecloud/kupe-cli/internal/client"
+	"github.com/kupecloud/kupe-cli/internal/cmd/cmdutil"
 	"github.com/kupecloud/kupe-cli/internal/printer"
 )
 
@@ -455,14 +456,12 @@ environments).`,
 }
 
 func newTagCmd(f *cli.Factory) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:     "tag",
-		Aliases: []string{"tags"},
-		Short:   "Remove tags",
-		Long: `Remove a tag from an image. The image stays, and an image left with no tag is
-listed by "kupe registry image list REPOSITORY --untagged". Tags are listed
-with their images.`,
-	}
+	cmd := cmdutil.TagCmd(f, service.Tagger(func(tags *map[string]string) *client.PatchRegistryRequest {
+		return &client.PatchRegistryRequest{Tags: tags}
+	}))
+	cmd.Aliases = []string{"tags"}
+	cmd.Short = "Manage registry user tags and image tags"
+	cmd.Long += "\nUse delete REPOSITORY:TAG to remove an image tag while keeping the image."
 	cmd.AddCommand(newTagDeleteCmd(f))
 	return cmd
 }

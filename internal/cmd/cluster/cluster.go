@@ -36,6 +36,9 @@ the request.`,
 	cmd.AddCommand(newKubeconfigCmd(f))
 	cmd.AddCommand(newAccessTokenCmd(f))
 
+	cmd.AddCommand(cmdutil.TagCmd(f, service.Tagger(func(tags *map[string]string) *client.PatchClusterRequest {
+		return &client.PatchClusterRequest{Tags: tags}
+	})))
 	return cmd
 }
 
@@ -43,6 +46,7 @@ the request.`,
 // delete are built from it, and create and update wait and translate
 // through it.
 var service = cmdutil.Service[client.Cluster, client.CreateClusterRequest, client.PatchClusterRequest]{
+	Tags:  func(item *client.Cluster) map[string]string { return item.Tags },
 	Noun:  "cluster",
 	API:   client.Interface.Clusters,
 	Phase: phaseOf,

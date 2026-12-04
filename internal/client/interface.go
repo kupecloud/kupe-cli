@@ -65,7 +65,7 @@ type Interface interface {
 	DeleteAPIKey(ctx context.Context, id string) error
 
 	// ListSecrets lists every managed secret in the tenant.
-	ListSecrets(ctx context.Context) ([]Secret, error)
+	ListSecrets(ctx context.Context, tags ...string) ([]Secret, error)
 
 	// GetSecret returns a single managed secret + its ETag.
 	GetSecret(ctx context.Context, name string) (*Secret, string, error)
@@ -103,7 +103,7 @@ type Interface interface {
 	RotateDatabaseBindingCredentials(ctx context.Context, database, name string) (*BindingCredentialRotation, error)
 
 	// ListDatabaseBindings lists the bindings of one database.
-	ListDatabaseBindings(ctx context.Context, database string) ([]DatabaseBinding, error)
+	ListDatabaseBindings(ctx context.Context, database string, tags ...string) ([]DatabaseBinding, error)
 
 	// GetDatabaseBinding returns one binding of a database.
 	GetDatabaseBinding(ctx context.Context, database, name string) (*DatabaseBinding, error)

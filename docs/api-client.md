@@ -314,3 +314,43 @@ current ETag and sends `{confirm}` through an App-only adapter; generic resource
 deletes keep their existing body. Command updates use the shared RMW policy,
 merge unrelated changes after one conflict, and refuse overwriting changed
 reviewed fields. Fakes call that same policy.
+
+## Resource tags
+
+Clusters, databases, registries, apps, app environments, secrets, database
+bindings and registry bindings expose `Tags map[string]string` (`tags`, always
+present in JSON/YAML) and `PlatformTags map[string]string` (`platformTags`,
+omitted when empty). Platform tags are read-only `app` and `environment`
+metadata returned by the API for App-owned objects.
+
+Their create requests accept `Tags map[string]string` with `omitempty`; patch
+requests accept `Tags *map[string]string` with `omitempty`. Nil leaves tags
+unchanged. A pointer to an empty map sends `"tags":{}` and clears user tags;
+a non-empty map replaces the entire user map. PATCH requests containing tags
+require `If-Match`; use the resource's ETag/RMW path. The API returns admission
+validation messages verbatim; the client does not duplicate those rules.
+
+`ResourceAPI.List(ctx, tags ...string)`, `ListSecrets(ctx, tags ...string)` and
+`ListDatabaseBindings(ctx, database, tags ...string)` accept optional predicates.
+Existing calls without predicates still list all items. Each predicate is sent
+unchanged as a separate `tag` query value using the shared `withQuery` helper:
+
+```go
+items, err := api.Clusters().List(ctx, "team=payments", "env")
+// ?tag=team%3Dpayments&tag=env
+```
+
+The API matches key presence (`key`) or exact value (`key=value`, split at the
+first `=`) against user and platform tags, combining up to ten predicates with
+AND. Matching is case-sensitive. Fakes record each call's predicates in
+`ListTagFilters` under its existing call name and never match tags locally.
+
+`PatchSecretRequest.Sync` is now `*[]SyncTarget` with `omitempty`: nil leaves
+sync targets unchanged, and a pointer to an empty slice explicitly clears them.
+`secret update` supplies `&sync`, preserving its replacement semantics while a
+tags-only patch omits `sync`.
+
+`cmdutil.ParseTagFlags` is the shared assignment parser for tag editing and
+create flags added by TAG-10. It preserves empty values, commas and subsequent
+`=` characters; it rejects missing `=`, empty keys and duplicate keys as misuse.
+Tag keys containing `=` cannot be expressed with this flag syntax in v1.

@@ -101,13 +101,15 @@ func (c *Client) ReportDeployWithoutImage(ctx context.Context, detected string) 
 
 // App is one stateless service and the summary of its environments.
 type App struct {
-	Name               string     `json:"name" yaml:"name"`
-	UID                string     `json:"uid" yaml:"uid"`
-	Generation         int64      `json:"generation" yaml:"generation"`
-	ResourceVersion    string     `json:"resourceVersion" yaml:"resourceVersion"`
-	CreatedAt          string     `json:"createdAt" yaml:"createdAt"`
-	DeletionProtection bool       `json:"deletionProtection" yaml:"deletionProtection"`
-	Status             *AppStatus `json:"status,omitempty" yaml:"status,omitempty"`
+	Tags               map[string]string `json:"tags" yaml:"tags"`
+	PlatformTags       map[string]string `json:"platformTags,omitempty" yaml:"platformTags,omitempty"`
+	Name               string            `json:"name" yaml:"name"`
+	UID                string            `json:"uid" yaml:"uid"`
+	Generation         int64             `json:"generation" yaml:"generation"`
+	ResourceVersion    string            `json:"resourceVersion" yaml:"resourceVersion"`
+	CreatedAt          string            `json:"createdAt" yaml:"createdAt"`
+	DeletionProtection bool              `json:"deletionProtection" yaml:"deletionProtection"`
+	Status             *AppStatus        `json:"status,omitempty" yaml:"status,omitempty"`
 }
 type AppStatus struct {
 	Phase              string                  `json:"phase" yaml:"phase"`
@@ -121,16 +123,20 @@ type AppEnvironmentSummary struct {
 	Address string `json:"address" yaml:"address"`
 }
 type CreateAppRequest struct {
-	Name               string `json:"name"`
-	DeletionProtection *bool  `json:"deletionProtection,omitempty"`
+	Tags               map[string]string `json:"tags,omitempty"`
+	Name               string            `json:"name"`
+	DeletionProtection *bool             `json:"deletionProtection,omitempty"`
 }
 type PatchAppRequest struct {
-	DeletionProtection *bool `json:"deletionProtection,omitempty"`
+	Tags               *map[string]string `json:"tags,omitempty"`
+	DeletionProtection *bool              `json:"deletionProtection,omitempty"`
 }
 
 // AppEnvironment contains desired configuration and independent deployment,
 // active-release and recovery status. It never contains fetched Vault values.
 type AppEnvironment struct {
+	Tags               map[string]string     `json:"tags" yaml:"tags"`
+	PlatformTags       map[string]string     `json:"platformTags,omitempty" yaml:"platformTags,omitempty"`
 	Name               string                `json:"name" yaml:"name"`
 	UID                string                `json:"uid" yaml:"uid"`
 	Generation         int64                 `json:"generation" yaml:"generation"`
@@ -224,15 +230,17 @@ type AppSecret struct {
 	Path string `json:"path" yaml:"path"`
 }
 type CreateAppEnvironmentRequest struct {
-	Environment        string        `json:"environment" yaml:"environment"`
-	Cluster            string        `json:"cluster" yaml:"cluster"`
-	DeletionProtection *bool         `json:"deletionProtection,omitempty" yaml:"deletionProtection,omitempty"`
-	Runtime            *AppRuntime   `json:"runtime" yaml:"runtime"`
-	Secrets            []AppSecret   `json:"secrets,omitempty" yaml:"secrets,omitempty"`
-	Domains            []string      `json:"domains,omitempty" yaml:"domains,omitempty"`
-	Databases          []AppDatabase `json:"databases,omitempty" yaml:"databases,omitempty"`
+	Tags               map[string]string `json:"tags,omitempty"`
+	Environment        string            `json:"environment" yaml:"environment"`
+	Cluster            string            `json:"cluster" yaml:"cluster"`
+	DeletionProtection *bool             `json:"deletionProtection,omitempty" yaml:"deletionProtection,omitempty"`
+	Runtime            *AppRuntime       `json:"runtime" yaml:"runtime"`
+	Secrets            []AppSecret       `json:"secrets,omitempty" yaml:"secrets,omitempty"`
+	Domains            []string          `json:"domains,omitempty" yaml:"domains,omitempty"`
+	Databases          []AppDatabase     `json:"databases,omitempty" yaml:"databases,omitempty"`
 }
 type PatchAppEnvironmentRequest struct {
+	Tags *map[string]string `json:"tags,omitempty"`
 	// Runtime is the complete effective configuration. Its absent checks and probe
 	// alternatives must be explicit nulls in the recursive merge patch.
 	Runtime            *AppRuntime    `json:"runtime,omitempty"`

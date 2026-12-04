@@ -24,6 +24,8 @@ import (
 // a real API from the command's perspective. A caller can also override any
 // method by setting a per-method error field.
 type Fake struct {
+	// ListTagFilters records each list call's predicates by call name; no matching is done.
+	ListTagFilters      map[string][][]string
 	mu                  sync.Mutex
 	AppReleases         []client.AppRelease
 	AppReleaseSequences [][]client.AppRelease
@@ -460,10 +462,11 @@ func (f *Fake) GetClusterKubeconfig(_ context.Context, name string) (*client.Clu
 }
 
 // ListSecrets implements client.Interface.
-func (f *Fake) ListSecrets(_ context.Context) ([]client.Secret, error) {
+func (f *Fake) ListSecrets(_ context.Context, tags ...string) ([]client.Secret, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.record("ListSecrets")
+	f.recordTagFilters("ListSecrets", tags)
 	if f.ListSecretsErr != nil {
 		return nil, f.ListSecretsErr
 	}
@@ -540,7 +543,9 @@ func (f *Fake) UpdateSecret(_ context.Context, name, _ string, req client.PatchS
 	if !ok {
 		return nil, "", &client.APIError{StatusCode: 404, Message: "secret not found"}
 	}
-	s.Sync = req.Sync
+	if req.Sync != nil {
+		s.Sync = *req.Sync
+	}
 	return s, "etag-fake", nil
 }
 
@@ -675,10 +680,11 @@ func (f *Fake) RotateDatabaseCredentials(_ context.Context, name, role string) (
 }
 
 // ListDatabaseBindings implements client.Interface.
-func (f *Fake) ListDatabaseBindings(_ context.Context, database string) ([]client.DatabaseBinding, error) {
+func (f *Fake) ListDatabaseBindings(_ context.Context, database string, tags ...string) ([]client.DatabaseBinding, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.record("ListDatabaseBindings:" + database)
+	f.recordTagFilters("ListDatabaseBindings:"+database, tags)
 	if f.ListDatabaseBindingsErr != nil {
 		return nil, f.ListDatabaseBindingsErr
 	}
@@ -1123,4 +1129,12 @@ func copyLogicalDatabases(p *[]client.LogicalDatabase) *[]client.LogicalDatabase
 		out[i].Schemas = append([]client.DatabaseSchema{}, db.Schemas...)
 	}
 	return &out
+}
+
+// recordTagFilters is called while mu is held. Copy so callers cannot alter history.
+func (f *Fake) recordTagFilters(call string, tags []string) {
+	if f.ListTagFilters == nil {
+		f.ListTagFilters = make(map[string][][]string)
+	}
+	f.ListTagFilters[call] = append(f.ListTagFilters[call], slices.Clone(tags))
 }

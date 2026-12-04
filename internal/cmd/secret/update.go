@@ -72,7 +72,7 @@ automatically.`,
 					return nil
 				}
 				selectionErr = nil
-				return &client.PatchSecretRequest{Sync: sync}
+				return &client.PatchSecretRequest{Sync: &sync}
 			})
 			if selectionErr != nil {
 				return selectionErr

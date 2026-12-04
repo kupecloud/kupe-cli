@@ -407,6 +407,7 @@ func conflictedNamespaces(b *client.DatabaseBinding) []string {
 }
 
 func newBindingListCmd(f *cli.Factory) *cobra.Command {
+	var tags []string
 	var output string
 
 	cmd := &cobra.Command{
@@ -424,7 +425,7 @@ func newBindingListCmd(f *cli.Factory) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			list, err := api.ListDatabaseBindings(cmd.Context(), args[0])
+			list, err := api.ListDatabaseBindings(cmd.Context(), args[0], tags...)
 			if err != nil {
 				return translateErr(err, args[0])
 			}
@@ -433,6 +434,7 @@ func newBindingListCmd(f *cli.Factory) *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&output, "output", "o", "", printer.OutputHelpList)
+	cmdutil.AddTagFilterFlag(cmd, &tags)
 	return cmd
 }
 

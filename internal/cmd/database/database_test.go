@@ -201,9 +201,13 @@ func TestList_WideBackupsColumn(t *testing.T) {
 			if col < 0 {
 				t.Fatalf("no BACKUPS column in:\n%s", out)
 			}
+			end := strings.Index(lines[0], "TAGS")
+			if end <= col {
+				t.Fatalf("no TAGS column after BACKUPS in:\n%s", out)
+			}
 			got := ""
 			if len(lines[1]) > col {
-				got = strings.TrimSpace(lines[1][col:])
+				got = strings.TrimSpace(lines[1][col:end])
 			}
 			if got != tt.want {
 				t.Errorf("BACKUPS = %q; want %q in:\n%s", got, tt.want, out)

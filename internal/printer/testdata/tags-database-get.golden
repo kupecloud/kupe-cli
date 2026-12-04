@@ -1,0 +1,19 @@
+Name:                 sample
+Engine:
+Version:
+Phase:
+High Availability:    off
+Instances:
+CPU:
+Memory:
+Storage:
+Deletion Protection:  off
+Roles:
+Extensions:
+Pooler:               off
+Backups:              defaults
+Last Backup:          never
+Restore Window:
+Backup Size:
+Created:              2099-01-01T00:00:00Z (0s ago)
+Tags:                 control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)

@@ -116,6 +116,7 @@ func databaseColumns(colorEnabled bool) Columns {
 		{Name: "PROTECTED", Wide: true, Get: func(v any) string { return onOff(database(v).DeletionProtection) }},
 		{Name: "POOLER", Wide: true, Get: func(v any) string { return onOff(database(v).PoolerOn()) }},
 		{Name: "BACKUPS", Wide: true, Get: func(v any) string { return backupColumn(database(v)) }},
+		tagsColumn(true, func(v any) (map[string]string, map[string]string) { return database(v).Tags, database(v).PlatformTags }),
 	}
 }
 
@@ -143,6 +144,7 @@ func databaseDetailColumns(colorEnabled bool) Columns {
 		{Name: "Restore Window", Get: func(v any) string { return recoveryWindow(database(v)) }},
 		{Name: "Backup Size", Get: func(v any) string { return backupSize(database(v)) }},
 		{Name: "Created", Get: func(v any) string { return createdWithAge(database(v).CreatedAt) }},
+		tagsColumn(false, func(v any) (map[string]string, map[string]string) { return database(v).Tags, database(v).PlatformTags }),
 	}
 }
 
@@ -164,6 +166,9 @@ func databaseBindingColumns(colorEnabled bool) Columns {
 		{Name: "ROTATION", Wide: true, Get: func(v any) string { return bindingNamespaceRotation(bindingRowOf(v)) }},
 		{Name: "HOST", Wide: true, Get: func(v any) string { return bindingRowOf(v).namespace.Status.Host }},
 		{Name: "MESSAGE", Wide: true, Get: func(v any) string { return bindingRowOf(v).namespace.Status.Message }},
+		tagsColumn(true, func(v any) (map[string]string, map[string]string) {
+			return bindingRowOf(v).binding.Tags, bindingRowOf(v).binding.PlatformTags
+		}),
 	}
 }
 
@@ -201,6 +206,9 @@ func databaseBindingDetailColumns(colorEnabled bool) Columns {
 		}},
 		{Name: "Message", Get: func(v any) string { return bindingStatus(databaseBinding(v)).Message }},
 		{Name: "Created", Get: func(v any) string { return createdWithAge(databaseBinding(v).CreatedAt) }},
+		tagsColumn(false, func(v any) (map[string]string, map[string]string) {
+			return databaseBinding(v).Tags, databaseBinding(v).PlatformTags
+		}),
 	}
 }
 

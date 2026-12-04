@@ -1,0 +1,2 @@
+NAME    ENGINE  VERSION  RUNNING  PHASE  HA   AGE  CPU  MEMORY  STORAGE  INSTANCES  PROTECTED  POOLER  BACKUPS   TAGS
+sample                                   off  0s                                    off        off     defaults  control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)

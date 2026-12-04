@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 )
 
@@ -11,8 +12,9 @@ import (
 // A new service adds its types and one accessor on Interface; the HTTP
 // side is resource.
 type ResourceAPI[T, C, P any] interface {
-	// List returns every resource of the kind in the tenant.
-	List(ctx context.Context) ([]T, error)
+	// List returns resources of the kind in the tenant, filtered server-side
+	// by optional tag predicates (key or key=value, repeated with AND).
+	List(ctx context.Context, tags ...string) ([]T, error)
 	// Get returns one resource and its ETag.
 	Get(ctx context.Context, name string) (*T, string, error)
 	// Create posts a new resource and returns the server's answer and its
@@ -45,11 +47,15 @@ func (r resource[T, C, P]) path(name ...string) string {
 	return r.c.tenantPath(append(slices.Clone(r.segments), name...)...)
 }
 
-func (r resource[T, C, P]) List(ctx context.Context) ([]T, error) {
+func (r resource[T, C, P]) List(ctx context.Context, tags ...string) ([]T, error) {
 	var resp struct {
 		Items []T `json:"items"`
 	}
-	_, err := r.c.request(ctx, http.MethodGet, r.path(), nil, &resp)
+	query := make(url.Values)
+	for _, tag := range tags {
+		query.Add("tag", tag)
+	}
+	_, err := r.c.request(ctx, http.MethodGet, withQuery(r.path(), query), nil, &resp)
 	return resp.Items, err
 }
 

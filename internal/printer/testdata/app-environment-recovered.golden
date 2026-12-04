@@ -2,6 +2,7 @@ NAME:                     production
 CLUSTER:                  europe
 PHASE:                    Degraded
 ADDRESS:                  https://shop.example.com
+Tags:                     (none)
 App:                      shop
 Deletion protection:      off
 Pods:                     -

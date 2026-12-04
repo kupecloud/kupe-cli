@@ -1,0 +1,6 @@
+NAME:                 sample
+PHASE:
+ENVIRONMENTS:         0
+Tags:                 control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)
+Deletion protection:  off
+Environment summary:

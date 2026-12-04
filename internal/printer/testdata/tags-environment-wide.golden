@@ -1,0 +1,2 @@
+NAME  CLUSTER  PHASE  ADDRESS  TAGS
+prod  cluster                  control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)

@@ -44,10 +44,11 @@ func (s *store[T, C, P]) notFound(name string) error {
 	return &client.APIError{StatusCode: 404, Message: strings.ToLower(s.kind) + " not found"}
 }
 
-func (s *store[T, C, P]) List(_ context.Context) ([]T, error) {
+func (s *store[T, C, P]) List(_ context.Context, tags ...string) ([]T, error) {
 	s.f.mu.Lock()
 	defer s.f.mu.Unlock()
 	s.f.record("List" + s.kind + "s")
+	s.f.recordTagFilters("List"+s.kind+"s", tags)
 	if *s.listErr != nil {
 		return nil, *s.listErr
 	}

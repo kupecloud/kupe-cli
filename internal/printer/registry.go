@@ -57,6 +57,7 @@ func registryColumns(colorEnabled bool) Columns {
 		{Name: "AGE", Get: func(v any) string { return ageFromRFC3339(registry(v).CreatedAt) }},
 		{Name: "PROTECTED", Wide: true, Get: func(v any) string { return onOff(registry(v).DeletionProtection) }},
 		{Name: "LIMIT", Wide: true, Get: func(v any) string { return registryLimitSetting(registry(v)) }},
+		tagsColumn(true, func(v any) (map[string]string, map[string]string) { return registry(v).Tags, registry(v).PlatformTags }),
 	}
 }
 
@@ -72,6 +73,7 @@ func registryDetailColumns(colorEnabled bool) Columns {
 		}},
 		{Name: "Deletion Protection", Get: func(v any) string { return onOff(registry(v).DeletionProtection) }},
 		{Name: "Created", Get: func(v any) string { return createdWithAge(registry(v).CreatedAt) }},
+		tagsColumn(false, func(v any) (map[string]string, map[string]string) { return registry(v).Tags, registry(v).PlatformTags }),
 	}
 }
 
@@ -202,6 +204,9 @@ func registryBindingColumns(colorEnabled bool) Columns {
 		{Name: "PUSH-SECRET", Wide: true, Get: func(v any) string { return registryBinding(v).SecretName }},
 		{Name: "PUSH-USERNAME", Wide: true, Get: func(v any) string { return registryBindingStatus(registryBinding(v)).PushUsername }},
 		{Name: "MESSAGE", Wide: true, Get: func(v any) string { return registryBindingStatus(registryBinding(v)).Message }},
+		tagsColumn(true, func(v any) (map[string]string, map[string]string) {
+			return registryBinding(v).Tags, registryBinding(v).PlatformTags
+		}),
 	}
 }
 
@@ -218,6 +223,9 @@ func registryBindingDetailColumns(colorEnabled bool) Columns {
 		{Name: "Push Username", Get: func(v any) string { return registryBindingStatus(registryBinding(v)).PushUsername }},
 		{Name: "Rotation", Get: func(v any) string { return rotationDisplay(registryBinding(v)) }},
 		{Name: "Created", Get: func(v any) string { return createdWithAge(registryBinding(v).CreatedAt) }},
+		tagsColumn(false, func(v any) (map[string]string, map[string]string) {
+			return registryBinding(v).Tags, registryBinding(v).PlatformTags
+		}),
 	}
 }
 

@@ -56,7 +56,7 @@ func TestUpdateSecretRMWSuccess(t *testing.T) {
 		}
 	})
 	updated, err := c.UpdateSecretRMW(context.Background(), "x", func(_ *Secret) *PatchSecretRequest {
-		return &PatchSecretRequest{Sync: []SyncTarget{{Cluster: "prod", Namespace: "default"}}}
+		return &PatchSecretRequest{Sync: &[]SyncTarget{{Cluster: "prod", Namespace: "default"}}}
 	})
 	if err != nil {
 		t.Fatalf("RMW: %v", err)

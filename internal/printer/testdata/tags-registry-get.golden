@@ -1,0 +1,9 @@
+Name:                 sample
+Phase:
+Endpoint:
+Storage:              0 B
+Storage Limit:        plan
+Repositories:         0
+Deletion Protection:  off
+Created:              2099-01-01T00:00:00Z (0s ago)
+Tags:                 control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)

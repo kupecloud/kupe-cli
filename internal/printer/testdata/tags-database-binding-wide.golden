@@ -1,0 +1,3 @@
+NAME    CLUSTER  NAMESPACE  ROLE  CREDENTIALS  SECRET  PHASE    AGE  LOGICAL DATABASE  ROTATION  HOST  MESSAGE  TAGS
+sample  cluster  api              shared               Pending  0s                                              control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)
+sample  cluster  worker           shared               Pending  0s                                              control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)

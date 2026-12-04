@@ -748,7 +748,7 @@ func TestDatabaseStatus_Ready(t *testing.T) {
 // patchFieldsNotWaitedOn are the PatchDatabaseRequest fields in effect as
 // soon as the PATCH lands, so NeedsWait is false for them alone. Every other
 // field must make NeedsWait true.
-var patchFieldsNotWaitedOn = map[string]bool{"DeletionProtection": true}
+var patchFieldsNotWaitedOn = map[string]bool{"DeletionProtection": true, "Tags": true}
 
 // patchFieldsNotInIsEmpty are PatchDatabaseRequest fields IsEmpty may
 // ignore. None today: every field sent is a change.

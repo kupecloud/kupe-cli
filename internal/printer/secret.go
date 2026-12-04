@@ -21,6 +21,7 @@ func SecretColumns(colorEnabled bool) Columns {
 		{Name: "AGE", Get: func(v any) string { return ageFromRFC3339(secret(v).CreatedAt) }},
 		{Name: "PATH", Wide: true, Get: func(v any) string { return secret(v).SecretPath }},
 		{Name: "CLUSTERS", Wide: true, Get: func(v any) string { return syncClusters(secret(v)) }},
+		tagsColumn(true, func(v any) (map[string]string, map[string]string) { return secret(v).Tags, secret(v).PlatformTags }),
 	}
 }
 
@@ -34,6 +35,7 @@ func SecretDetailColumns(colorEnabled bool) Columns {
 		}},
 		{Name: "Sync targets", Get: func(v any) string { return renderSync(secret(v)) }},
 		{Name: "Age", Get: func(v any) string { return ageFromRFC3339(secret(v).CreatedAt) }},
+		tagsColumn(false, func(v any) (map[string]string, map[string]string) { return secret(v).Tags, secret(v).PlatformTags }),
 	}
 }
 

@@ -1,0 +1,22 @@
+NAME:                     prod
+CLUSTER:                  cluster
+PHASE:                    -
+ADDRESS:                  -
+Tags:                     control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)
+App:                      -
+Deletion protection:      off
+Pods:                     -
+Desired runtime:          null
+Vault references:         null
+Desired domains:          -
+Databases:                -
+Namespace:                -
+Deployment:               -
+Requested release:        -
+Active release:           -
+Last successful release:  -
+Recovery:                 -
+Domain records:           -
+Secret status:            -
+Database status:          -
+Secret changes:           -

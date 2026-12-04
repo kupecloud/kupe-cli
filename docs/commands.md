@@ -2624,3 +2624,16 @@ These commands are not in v1 and will land in later phases:
   are piped in or templated — likely `--from-file=-` reading stdin, matching
   `kubectl create configmap`.
 - `kupe tui` — k9s-like interactive view. See [tui.md](./tui.md).
+
+## Tag filters on resource lists
+
+`--tag key` (presence) and `--tag key=value` (exact value) are repeatable on
+`cluster list`, `database list`, `registry list`, `app list`, `app env list`,
+`secret list`, `database binding list NAME` and `registry connection list`.
+Each predicate is passed to the API unchanged, including commas and additional
+`=` characters in values. Up to ten predicates combine with AND and match
+case-sensitive user or platform tags. `--phase` can be combined on lists that
+support it. See [output.md](./output.md#resource-tag-output) for tag display and
+[the tag inspection runbook](../runbooks/resource-tags.md) for troubleshooting.
+
+Tag mutation commands and `--tag` on create are delivered separately by TAG-10.

@@ -1,5 +1,6 @@
 NAME:                 shop
 PHASE:                Degraded
 ENVIRONMENTS:         1
+Tags:                 (none)
 Deletion protection:  on
 Environment summary:  production Degraded https://shop.example.com

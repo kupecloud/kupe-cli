@@ -76,6 +76,7 @@ Each resource has a `Columns() []Column` function. A `Column` has a `Name`, an `
 | ENDPOINT | `.status.endpoint` | ✓ |
 | K8S-VERSION | `.status.kubernetesVersion` | ✓ |
 | STORAGE | `.resources.storage` | ✓ |
+| TAGS | `.tags`, then `.platformTags` with `(platform)` markers | ✓ |
 
 **APIKey**:
 
@@ -100,6 +101,7 @@ Each resource has a `Columns() []Column` function. A `Column` has a `Name`, an `
 | AGE | `.createdAt` → relative | |
 | PATH | `.secretPath` | ✓ |
 | CLUSTERS | deduped cluster names from `.sync[].cluster`, comma-joined | ✓ |
+| TAGS | `.tags`, then `.platformTags` with `(platform)` markers | ✓ |
 
 **Vault entry metadata** (`kupe secret values get`): Path, Version, Updated,
 Deleted and References. JSON and YAML include the metadata fields only, never
@@ -149,6 +151,7 @@ confirmation also go to stderr, leaving the success line on stdout.
 | AGE | `.createdAt` → relative | |
 | PROTECTED | `.deletionProtection` → `on` / `off` | ✓ |
 | LIMIT | `.storageLimit`, or `plan` when empty | ✓ |
+| TAGS | `.tags`, then `.platformTags` with `(platform)` markers | ✓ |
 
 **Cluster connection** (`kupe registry connection list`):
 
@@ -163,6 +166,7 @@ confirmation also go to stderr, leaving the success line on stdout.
 | PUSH-SECRET | `.secretName` | ✓ |
 | PUSH-USERNAME | `.status.pushUsername` | ✓ |
 | MESSAGE | `.status.message` | ✓ |
+| TAGS | `.tags`, then `.platformTags` with `(platform)` markers | ✓ |
 
 **Repository** (`kupe registry repo list`):
 
@@ -416,3 +420,37 @@ successful releases and recovery in separate rows. Domains include their DNS
 records and secret status includes missing key names. Literal variables are
 configuration; Vault references remain references and no Vault values are fetched.
 Structured output preserves the API objects. Deployment notices go to stderr.
+
+## Resource tag output
+
+All eight taggable kinds (cluster, database, registry, app, app environment,
+secret, database binding and registry connection) show tags in these views:
+
+| View | Tag field | Behaviour |
+|------|-----------|-----------|
+| Default list table | — | Tags do not add a column. |
+| Wide list table | TAGS | User tags followed by marked platform tags. |
+| Get detail | `Tags:` | One aligned row, including `(none)` when empty. |
+| JSON/YAML | `tags`, `platformTags` | Raw maps; `platformTags` omitted when empty. |
+
+For database, database binding, app and app environment list tables, TAGS is
+also a wide-only column. Database bindings repeat it on each namespace row;
+the get detail shows it once on the binding.
+
+User pairs are sorted by key as `key=value`, then platform pairs are sorted by
+key as `key=value (platform)`, joined with `, `. Empty values remain `key=`;
+both maps empty renders `(none)`. Keys or values containing control characters
+are Go-quoted, for example `note="line\nbreak"`, so they stay on one line.
+User and platform tags sharing a key remain visibly separate.
+
+List commands accept repeatable `--tag key` or `--tag key=value` filters, sent
+unchanged to the API. Commas remain literal. For example:
+
+```bash
+kupe cluster list --tag team=payments --tag env -o wide
+kupe database list --tag team=payments --phase running
+kupe secret list --tag app=shop -o json
+```
+
+Tag predicates combine with AND on the server; `--phase` continues to filter
+the returned resources locally on service-backed lists.

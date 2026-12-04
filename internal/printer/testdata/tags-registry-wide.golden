@@ -1,0 +1,2 @@
+NAME    PHASE  ENDPOINT  STORAGE  REPOSITORIES  AGE  PROTECTED  LIMIT  TAGS
+sample                   0 B      0             0s   off        plan   control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)

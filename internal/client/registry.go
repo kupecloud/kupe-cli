@@ -22,7 +22,9 @@ const DefaultRegistryHost = "registry.kupe.cloud"
 // Registry is the API response shape for the tenant's container registry.
 // It never carries a credential.
 type Registry struct {
-	Name string `json:"name" yaml:"name"`
+	Tags         map[string]string `json:"tags" yaml:"tags"`
+	PlatformTags map[string]string `json:"platformTags,omitempty" yaml:"platformTags,omitempty"`
+	Name         string            `json:"name" yaml:"name"`
 	// StorageLimit is the tenant's own cap below the plan's ("10Gi"); empty
 	// means the plan's cap applies.
 	StorageLimit       string          `json:"storageLimit,omitempty" yaml:"storageLimit,omitempty"`
@@ -66,25 +68,29 @@ func (s *RegistryStatus) Host() string {
 // CreateRegistryRequest is the POST body. An empty StorageLimit takes the
 // plan's cap; a nil DeletionProtection takes the default (on).
 type CreateRegistryRequest struct {
-	Name               string `json:"name"`
-	StorageLimit       string `json:"storageLimit,omitempty"`
-	DeletionProtection *bool  `json:"deletionProtection,omitempty"`
+	Tags               map[string]string `json:"tags,omitempty"`
+	Name               string            `json:"name"`
+	StorageLimit       string            `json:"storageLimit,omitempty"`
+	DeletionProtection *bool             `json:"deletionProtection,omitempty"`
 }
 
 // PatchRegistryRequest is the PATCH (JSON merge-patch) body. Nil fields are
 // left unchanged; a StorageLimit of "" removes the limit.
 type PatchRegistryRequest struct {
-	StorageLimit       *string `json:"storageLimit,omitempty"`
-	DeletionProtection *bool   `json:"deletionProtection,omitempty"`
+	Tags               *map[string]string `json:"tags,omitempty"`
+	StorageLimit       *string            `json:"storageLimit,omitempty"`
+	DeletionProtection *bool              `json:"deletionProtection,omitempty"`
 }
 
 // RegistryBinding is a cluster connection: every pod of the cluster can pull
 // from the registry, and each push namespace holds a push credential Secret.
 // Credentials are never returned. Its name is the cluster's.
 type RegistryBinding struct {
-	Name     string `json:"name" yaml:"name"`
-	Registry string `json:"registry" yaml:"registry"`
-	Cluster  string `json:"cluster" yaml:"cluster"`
+	Tags         map[string]string `json:"tags" yaml:"tags"`
+	PlatformTags map[string]string `json:"platformTags,omitempty" yaml:"platformTags,omitempty"`
+	Name         string            `json:"name" yaml:"name"`
+	Registry     string            `json:"registry" yaml:"registry"`
+	Cluster      string            `json:"cluster" yaml:"cluster"`
 	// PushNamespaces are the namespaces that hold a push credential Secret;
 	// empty for a pull-only connection. The only field that can change.
 	PushNamespaces []string `json:"pushNamespaces" yaml:"pushNamespaces"`
@@ -141,17 +147,19 @@ type RegistryBindingRotationStatus struct {
 // CreateRegistryBindingRequest is the POST body. Name must equal Cluster;
 // an empty SecretName takes the platform default (kupe-registry-push).
 type CreateRegistryBindingRequest struct {
-	Name           string   `json:"name"`
-	Cluster        string   `json:"cluster"`
-	PushNamespaces []string `json:"pushNamespaces,omitempty"`
-	SecretName     string   `json:"secretName,omitempty"`
+	Tags           map[string]string `json:"tags,omitempty"`
+	Name           string            `json:"name"`
+	Cluster        string            `json:"cluster"`
+	PushNamespaces []string          `json:"pushNamespaces,omitempty"`
+	SecretName     string            `json:"secretName,omitempty"`
 }
 
 // PatchRegistryBindingRequest is the PATCH body: the complete new list of
 // push namespaces (an empty list removes every push credential). The push
 // Secret name cannot change.
 type PatchRegistryBindingRequest struct {
-	PushNamespaces *[]string `json:"pushNamespaces,omitempty"`
+	Tags           *map[string]string `json:"tags,omitempty"`
+	PushNamespaces *[]string          `json:"pushNamespaces,omitempty"`
 }
 
 // RegistryBindingRotation acknowledges a rotate request. The platform

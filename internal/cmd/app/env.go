@@ -81,6 +81,12 @@ confirm, or use --yes. By default, wait until it is gone.`}, ConfirmByName: true
 			var forwarded []string
 			cmd.Flags().Visit(func(flag *pflag.Flag) {
 				if actual.Flags().Lookup(flag.Name) != nil {
+					if values, ok := flag.Value.(pflag.SliceValue); ok {
+						for _, value := range values.GetSlice() {
+							forwarded = append(forwarded, "--"+flag.Name+"="+value)
+						}
+						return
+					}
 					forwarded = append(forwarded, "--"+flag.Name+"="+flag.Value.String())
 				}
 			})

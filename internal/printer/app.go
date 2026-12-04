@@ -19,10 +19,15 @@ func appColumns(color bool) Columns {
 		{Name: "NAME", Get: func(v any) string { return rowOf[client.App](v).Name }},
 		{Name: "PHASE", Get: func(v any) string { return ux.ColorPhase(valueOf(rowOf[client.App](v).Status).Phase, color) }},
 		{Name: "ENVIRONMENTS", Get: func(v any) string { return fmt.Sprint(len(valueOf(rowOf[client.App](v).Status).Environments)) }},
+		tagsColumn(true, func(v any) (map[string]string, map[string]string) {
+			return rowOf[client.App](v).Tags, rowOf[client.App](v).PlatformTags
+		}),
 	}
 }
 func appDetailColumns(color bool) Columns {
-	return append(appColumns(color), Column{Name: "Deletion protection", Get: func(v any) string { return onOff(rowOf[client.App](v).DeletionProtection) }}, Column{Name: "Environment summary", Get: func(v any) string {
+	return append(appColumns(color), tagsColumn(false, func(v any) (map[string]string, map[string]string) {
+		return rowOf[client.App](v).Tags, rowOf[client.App](v).PlatformTags
+	}), Column{Name: "Deletion protection", Get: func(v any) string { return onOff(rowOf[client.App](v).DeletionProtection) }}, Column{Name: "Environment summary", Get: func(v any) string {
 		var rows []string
 		for _, e := range valueOf(rowOf[client.App](v).Status).Environments {
 			rows = append(rows, e.Name+" "+e.Phase+" "+e.Address)
@@ -36,10 +41,15 @@ func appEnvironmentColumns(color bool) Columns {
 		{Name: "CLUSTER", Get: func(v any) string { return rowOf[client.AppEnvironment](v).Cluster }},
 		{Name: "PHASE", Get: func(v any) string { return ux.ColorPhase(valueOf(rowOf[client.AppEnvironment](v).Status).Phase, color) }},
 		{Name: "ADDRESS", Get: func(v any) string { return valueOf(rowOf[client.AppEnvironment](v).Status).Address }},
+		tagsColumn(true, func(v any) (map[string]string, map[string]string) {
+			return rowOf[client.AppEnvironment](v).Tags, rowOf[client.AppEnvironment](v).PlatformTags
+		}),
 	}
 }
 func appEnvironmentDetailColumns(color bool) Columns {
-	cols := appEnvironmentColumns(color)
+	cols := append(appEnvironmentColumns(color), tagsColumn(false, func(v any) (map[string]string, map[string]string) {
+		return rowOf[client.AppEnvironment](v).Tags, rowOf[client.AppEnvironment](v).PlatformTags
+	}))
 	add := func(name string, get func(*client.AppEnvironment) string) {
 		cols = append(cols, Column{Name: name, Get: func(v any) string { return get(rowOf[client.AppEnvironment](v)) }})
 	}

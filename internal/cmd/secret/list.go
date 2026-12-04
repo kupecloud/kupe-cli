@@ -4,10 +4,12 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
+	"github.com/kupecloud/kupe-cli/internal/cmd/cmdutil"
 	"github.com/kupecloud/kupe-cli/internal/printer"
 )
 
 func newListCmd(f *cli.Factory) *cobra.Command {
+	var tags []string
 	var output string
 
 	cmd := &cobra.Command{
@@ -25,7 +27,7 @@ func newListCmd(f *cli.Factory) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			list, err := api.ListSecrets(cmd.Context())
+			list, err := api.ListSecrets(cmd.Context(), tags...)
 			if err != nil {
 				return err
 			}
@@ -34,5 +36,6 @@ func newListCmd(f *cli.Factory) *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&output, "output", "o", "", printer.OutputHelpList)
+	cmdutil.AddTagFilterFlag(cmd, &tags)
 	return cmd
 }

@@ -4,12 +4,14 @@ package client
 // mirror kupe-api's transformCluster output — see
 // kupe-api/internal/server/handler_cluster.go.
 type Cluster struct {
-	Name        string           `json:"name" yaml:"name"`
-	DisplayName string           `json:"displayName" yaml:"displayName"`
-	Type        string           `json:"type" yaml:"type"`
-	Version     string           `json:"version" yaml:"version"`
-	Resources   *ClusterResource `json:"resources,omitempty" yaml:"resources,omitempty"`
-	Alerts      any              `json:"alerts,omitempty" yaml:"alerts,omitempty"`
+	Tags         map[string]string `json:"tags" yaml:"tags"`
+	PlatformTags map[string]string `json:"platformTags,omitempty" yaml:"platformTags,omitempty"`
+	Name         string            `json:"name" yaml:"name"`
+	DisplayName  string            `json:"displayName" yaml:"displayName"`
+	Type         string            `json:"type" yaml:"type"`
+	Version      string            `json:"version" yaml:"version"`
+	Resources    *ClusterResource  `json:"resources,omitempty" yaml:"resources,omitempty"`
+	Alerts       any               `json:"alerts,omitempty" yaml:"alerts,omitempty"`
 	// HighAvailability is the requested HA state. status.HAConfigured + status.HAEnabledAt
 	// describe the operational reality.
 	HighAvailability bool           `json:"highAvailability,omitempty" yaml:"highAvailability,omitempty"`
@@ -104,13 +106,14 @@ const ConditionVersionEndOfSupport = "VersionEndOfSupport"
 
 // CreateClusterRequest is the POST body.
 type CreateClusterRequest struct {
-	Name             string           `json:"name"`
-	DisplayName      string           `json:"displayName,omitempty"`
-	Type             string           `json:"type"`
-	Version          string           `json:"version,omitempty"`
-	Resources        *ClusterResource `json:"resources,omitempty"`
-	Alerts           any              `json:"alerts,omitempty"`
-	HighAvailability bool             `json:"highAvailability,omitempty"`
+	Tags             map[string]string `json:"tags,omitempty"`
+	Name             string            `json:"name"`
+	DisplayName      string            `json:"displayName,omitempty"`
+	Type             string            `json:"type"`
+	Version          string            `json:"version,omitempty"`
+	Resources        *ClusterResource  `json:"resources,omitempty"`
+	Alerts           any               `json:"alerts,omitempty"`
+	HighAvailability bool              `json:"highAvailability,omitempty"`
 }
 
 // PatchClusterRequest is the PATCH body — all fields optional; only the
@@ -120,9 +123,10 @@ type CreateClusterRequest struct {
 // the operator with HA_ENABLE_ON_EXISTING_UNSUPPORTED /
 // HA_DISABLE_UNSUPPORTED.
 type PatchClusterRequest struct {
-	Version   *string          `json:"version,omitempty"`
-	Resources *ClusterResource `json:"resources,omitempty"`
-	Alerts    any              `json:"alerts,omitempty"`
+	Tags      *map[string]string `json:"tags,omitempty"`
+	Version   *string            `json:"version,omitempty"`
+	Resources *ClusterResource   `json:"resources,omitempty"`
+	Alerts    any                `json:"alerts,omitempty"`
 }
 
 // Phase helper constants for waiter comparisons. Defined alongside the

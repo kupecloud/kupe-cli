@@ -10,10 +10,12 @@ import (
 // mirror kupe-api's database response. It never carries credentials: role
 // passwords reach applications only through bindings.
 type Database struct {
-	Postgres *DatabasePostgres `json:"postgres,omitempty" yaml:"postgres,omitempty"`
-	Name     string            `json:"name" yaml:"name"`
-	Engine   string            `json:"engine" yaml:"engine"`
-	Version  string            `json:"version" yaml:"version"`
+	Tags         map[string]string `json:"tags" yaml:"tags"`
+	PlatformTags map[string]string `json:"platformTags,omitempty" yaml:"platformTags,omitempty"`
+	Postgres     *DatabasePostgres `json:"postgres,omitempty" yaml:"postgres,omitempty"`
+	Name         string            `json:"name" yaml:"name"`
+	Engine       string            `json:"engine" yaml:"engine"`
+	Version      string            `json:"version" yaml:"version"`
 	// Resources are per instance; a highly available database runs two.
 	Resources          *DatabaseResources `json:"resources,omitempty" yaml:"resources,omitempty"`
 	HighAvailability   bool               `json:"highAvailability" yaml:"highAvailability"`
@@ -136,6 +138,7 @@ type Condition struct {
 // CreateDatabaseRequest is the POST body. An empty Engine or Version takes
 // the platform default; a nil DeletionProtection takes the default (on).
 type CreateDatabaseRequest struct {
+	Tags               map[string]string  `json:"tags,omitempty"`
 	Postgres           *DatabasePostgres  `json:"postgres,omitempty"`
 	Name               string             `json:"name"`
 	Engine             string             `json:"engine,omitempty"`
@@ -165,6 +168,7 @@ type DatabaseSource struct {
 // left unchanged; at least one must be set. Backup changes only the keys it
 // sets.
 type PatchDatabaseRequest struct {
+	Tags               *map[string]string `json:"tags,omitempty"`
 	Postgres           *DatabasePostgres  `json:"postgres,omitempty"`
 	Version            *string            `json:"version,omitempty"`
 	Resources          *DatabaseResources `json:"resources,omitempty"`
@@ -178,15 +182,15 @@ type PatchDatabaseRequest struct {
 // left out.
 func (p PatchDatabaseRequest) IsEmpty() bool {
 	return p.Version == nil && p.Resources == nil && p.HighAvailability == nil &&
-		p.DeletionProtection == nil && p.Backup == nil && p.Postgres == nil
+		p.DeletionProtection == nil && p.Backup == nil && p.Postgres == nil && p.Tags == nil
 }
 
 // NeedsWait reports whether the patch changes something the platform has
 // to apply to the running database before it is in effect: the version,
 // resources, high availability, roles, extensions, the pooler or backup settings (the operator applies a
-// backup change to the database's backup objects). Deletion protection is
-// read from the spec when a delete comes in, so it is in effect once the
-// PATCH lands. TestPatchDatabaseRequest_NeedsWaitCoversEveryField fails
+// backup change to the database's backup objects). Tags and deletion protection
+// are in effect once the PATCH lands, without waiting for reconciliation.
+// TestPatchDatabaseRequest_NeedsWaitCoversEveryField fails
 // when a new field is in neither group.
 func (p PatchDatabaseRequest) NeedsWait() bool {
 	return p.Version != nil || p.Resources != nil || p.HighAvailability != nil || p.Backup != nil || p.Postgres != nil
@@ -288,6 +292,8 @@ type CredentialRotation struct {
 // DatabaseBinding grants one role of a database to namespaces of one
 // cluster. Credentials are never returned.
 type DatabaseBinding struct {
+	Tags            map[string]string   `json:"tags" yaml:"tags"`
+	PlatformTags    map[string]string   `json:"platformTags,omitempty" yaml:"platformTags,omitempty"`
 	LogicalDatabase string              `json:"logicalDatabase,omitempty" yaml:"logicalDatabase,omitempty"`
 	RoleName        string              `json:"roleName,omitempty" yaml:"roleName,omitempty"`
 	Credentials     *BindingCredentials `json:"credentials,omitempty" yaml:"credentials,omitempty"`
@@ -431,6 +437,7 @@ func conditionTrue(conditions []Condition, t string) bool {
 // CreateDatabaseBindingRequest is the POST body. The database comes from
 // the path.
 type CreateDatabaseBindingRequest struct {
+	Tags            map[string]string   `json:"tags,omitempty"`
 	LogicalDatabase string              `json:"logicalDatabase,omitempty"`
 	RoleName        string              `json:"roleName,omitempty"`
 	Credentials     *BindingCredentials `json:"credentials,omitempty"`
@@ -457,6 +464,7 @@ func (c *Client) RotateDatabaseCredentials(ctx context.Context, name, role strin
 
 // PatchDatabaseBindingRequest changes namespaces and can turn on dedicated credentials.
 type PatchDatabaseBindingRequest struct {
+	Tags        *map[string]string  `json:"tags,omitempty"`
 	Credentials *BindingCredentials `json:"credentials,omitempty"`
 	Namespaces  []string            `json:"namespaces,omitempty"`
 }
@@ -472,8 +480,8 @@ func (c *Client) bindings(database string) resource[DatabaseBinding, CreateDatab
 
 // ListDatabaseBindings returns the bindings of one database. A missing
 // database is a 404, not an empty list.
-func (c *Client) ListDatabaseBindings(ctx context.Context, database string) ([]DatabaseBinding, error) {
-	return c.bindings(database).List(ctx)
+func (c *Client) ListDatabaseBindings(ctx context.Context, database string, tags ...string) ([]DatabaseBinding, error) {
+	return c.bindings(database).List(ctx, tags...)
 }
 
 // GetDatabaseBinding returns one binding of a database.

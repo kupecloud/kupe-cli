@@ -136,9 +136,10 @@ func (s Service[T, C, P]) WaitForConverged(ctx context.Context, streams *cli.IOS
 	return waitForConverged(ctx, streams, s.subject(name), s.Getter(api, name), s.Converge, generation, timeout)
 }
 
-// ListCmd builds `list`: every resource of the service, -o and a
-// client-side --phase filter.
+// ListCmd builds `list`: resources of the service, -o, server-side --tag
+// predicates and a client-side --phase filter.
 func (s Service[T, C, P]) ListCmd(f *cli.Factory, help Help) *cobra.Command {
+	var tags []string
 	var output, phase string
 	cmd := &cobra.Command{
 		Use:     "list",
@@ -165,7 +166,7 @@ func (s Service[T, C, P]) ListCmd(f *cli.Factory, help Help) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			items, err := s.API(api).List(cmd.Context())
+			items, err := s.API(api).List(cmd.Context(), tags...)
 			if err != nil {
 				return s.translate(err, "")
 			}
@@ -183,6 +184,7 @@ func (s Service[T, C, P]) ListCmd(f *cli.Factory, help Help) *cobra.Command {
 	}
 	cmd.Flags().StringVarP(&output, "output", "o", "", printer.OutputHelpList)
 	cmd.Flags().StringVar(&phase, "phase", "", fmt.Sprintf("Filter to %s in this phase (client-side)", plural(s.Noun)))
+	AddTagFilterFlag(cmd, &tags)
 	return cmd
 }
 

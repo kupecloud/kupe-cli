@@ -1,0 +1,2 @@
+CLUSTER  PHASE  PUSH-NAMESPACES  PULL-USERNAME  ROTATION  AGE  PUSH-SECRET  PUSH-USERNAME  MESSAGE  TAGS
+cluster         none                            none      0s                                        control="line\nbreak", empty=, team=payments, app=shop (platform), environment=prod (platform)

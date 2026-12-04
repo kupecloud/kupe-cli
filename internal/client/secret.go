@@ -11,13 +11,15 @@ import (
 // returns metadata: the Vault path pointer plus a list of clusters/
 // namespaces the secret is synced to.
 type Secret struct {
-	Name            string        `json:"name" yaml:"name"`
-	Generation      int64         `json:"generation" yaml:"generation"`
-	SecretPath      string        `json:"secretPath" yaml:"secretPath"`
-	Sync            []SyncTarget  `json:"sync,omitempty" yaml:"sync,omitempty"`
-	Status          *SecretStatus `json:"status,omitempty" yaml:"status,omitempty"`
-	ResourceVersion string        `json:"resourceVersion" yaml:"resourceVersion"`
-	CreatedAt       string        `json:"createdAt" yaml:"createdAt"`
+	Tags            map[string]string `json:"tags" yaml:"tags"`
+	PlatformTags    map[string]string `json:"platformTags,omitempty" yaml:"platformTags,omitempty"`
+	Name            string            `json:"name" yaml:"name"`
+	Generation      int64             `json:"generation" yaml:"generation"`
+	SecretPath      string            `json:"secretPath" yaml:"secretPath"`
+	Sync            []SyncTarget      `json:"sync,omitempty" yaml:"sync,omitempty"`
+	Status          *SecretStatus     `json:"status,omitempty" yaml:"status,omitempty"`
+	ResourceVersion string            `json:"resourceVersion" yaml:"resourceVersion"`
+	CreatedAt       string            `json:"createdAt" yaml:"createdAt"`
 }
 
 // SyncTarget pins a managed secret into a specific cluster + namespace.
@@ -61,16 +63,18 @@ type SecretTargetStatus struct {
 
 // CreateSecretRequest is the POST body.
 type CreateSecretRequest struct {
-	Name       string       `json:"name"`
-	SecretPath string       `json:"secretPath"`
-	Sync       []SyncTarget `json:"sync,omitempty"`
+	Tags       map[string]string `json:"tags,omitempty"`
+	Name       string            `json:"name"`
+	SecretPath string            `json:"secretPath"`
+	Sync       []SyncTarget      `json:"sync,omitempty"`
 }
 
-// PatchSecretRequest updates a secret. Only the sync list is mutable via
+// PatchSecretRequest updates a secret. Tags and the sync list are mutable via
 // the API — secretPath is immutable post-create (the CRD is too, because
 // the secret is seeded once into Vault).
 type PatchSecretRequest struct {
-	Sync []SyncTarget `json:"sync"`
+	Tags *map[string]string `json:"tags,omitempty"`
+	Sync *[]SyncTarget      `json:"sync,omitempty"`
 }
 
 // SecretMutator is the UpdateSecretRMW callback. Return nil to no-op.
@@ -80,12 +84,8 @@ type SecretMutator func(current *Secret) *PatchSecretRequest
 var ErrSecretRMWContention = errors.New("secret: concurrent update contention; retry")
 
 // ListSecrets returns every secret in the tenant.
-func (c *Client) ListSecrets(ctx context.Context) ([]Secret, error) {
-	var resp struct {
-		Items []Secret `json:"items"`
-	}
-	_, err := c.request(ctx, http.MethodGet, c.tenantPath("secrets"), nil, &resp)
-	return resp.Items, err
+func (c *Client) ListSecrets(ctx context.Context, tags ...string) ([]Secret, error) {
+	return newResource[Secret, CreateSecretRequest, PatchSecretRequest](c, "secrets").List(ctx, tags...)
 }
 
 // GetSecret returns a single secret + its ETag.

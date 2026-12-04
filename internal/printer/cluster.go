@@ -32,6 +32,7 @@ func clusterColumns(colorEnabled bool) Columns {
 		{Name: "ENDPOINT", Wide: true, Get: func(v any) string { return statusOf(cluster(v)).Endpoint }},
 		{Name: "K8S-VERSION", Wide: true, Get: func(v any) string { return statusOf(cluster(v)).KubernetesVersion }},
 		{Name: "STORAGE", Wide: true, Get: func(v any) string { return resourceOf(cluster(v)).Storage }},
+		tagsColumn(true, func(v any) (map[string]string, map[string]string) { return cluster(v).Tags, cluster(v).PlatformTags }),
 	}
 }
 
@@ -59,6 +60,7 @@ func clusterDetailColumns(colorEnabled bool) Columns {
 		{Name: "Memory", Get: func(v any) string { return resourceOf(cluster(v)).Memory }},
 		{Name: "Storage", Get: func(v any) string { return resourceOf(cluster(v)).Storage }},
 		{Name: "Created", Get: func(v any) string { return createdWithAge(cluster(v).CreatedAt) }},
+		tagsColumn(false, func(v any) (map[string]string, map[string]string) { return cluster(v).Tags, cluster(v).PlatformTags }),
 	}
 	return cols
 }

@@ -337,6 +337,7 @@ namespaces, and rotate their credentials. Connect a cluster with
 }
 
 func newConnectionListCmd(f *cli.Factory) *cobra.Command {
+	var tags []string
 	var output string
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -353,7 +354,7 @@ func newConnectionListCmd(f *cli.Factory) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			list, err := api.RegistryBindings(client.RegistryName).List(cmd.Context())
+			list, err := api.RegistryBindings(client.RegistryName).List(cmd.Context(), tags...)
 			if err != nil {
 				return translateErr(err, "")
 			}
@@ -361,6 +362,7 @@ func newConnectionListCmd(f *cli.Factory) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVarP(&output, "output", "o", "", printer.OutputHelpList)
+	cmdutil.AddTagFilterFlag(cmd, &tags)
 	return cmd
 }
 

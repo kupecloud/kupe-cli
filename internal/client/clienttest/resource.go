@@ -3,6 +3,7 @@ package clienttest
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/kupecloud/kupe-cli/internal/client"
@@ -154,7 +155,8 @@ func (f *Fake) Clusters() client.ResourceAPI[client.Cluster, client.CreateCluste
 		updateErr: &f.UpdateClusterErr, delErr: &f.DeleteClusterErr,
 		name: func(req client.CreateClusterRequest) string { return req.Name },
 		build: func(req client.CreateClusterRequest) *client.Cluster {
-			return &client.Cluster{
+			f.ClusterCreates = append(f.ClusterCreates, req)
+			return &client.Cluster{Tags: maps.Clone(req.Tags),
 				Name:        req.Name,
 				DisplayName: req.DisplayName,
 				Type:        req.Type,
@@ -165,6 +167,10 @@ func (f *Fake) Clusters() client.ResourceAPI[client.Cluster, client.CreateCluste
 			}
 		},
 		apply: func(c *client.Cluster, req client.PatchClusterRequest) {
+			f.ClusterPatches = append(f.ClusterPatches, req)
+			if req.Tags != nil {
+				c.Tags = maps.Clone(*req.Tags)
+			}
 			if req.Version != nil {
 				c.Version = *req.Version
 			}
@@ -187,7 +193,7 @@ func (f *Fake) Databases() client.ResourceAPI[client.Database, client.CreateData
 		name: func(req client.CreateDatabaseRequest) string { return req.Name },
 		build: func(req client.CreateDatabaseRequest) *client.Database {
 			f.DatabaseCreates = append(f.DatabaseCreates, req)
-			return &client.Database{
+			return &client.Database{Tags: maps.Clone(req.Tags),
 				Name:               req.Name,
 				Engine:             req.Engine,
 				Version:            req.Version,

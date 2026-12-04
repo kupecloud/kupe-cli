@@ -7,10 +7,12 @@ import (
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
 	"github.com/kupecloud/kupe-cli/internal/client"
+	"github.com/kupecloud/kupe-cli/internal/cmd/cmdutil"
 	"github.com/kupecloud/kupe-cli/internal/printer"
 )
 
 type createOpts struct {
+	tags        []string
 	path        string
 	sync        []string
 	syncKeys    []string
@@ -64,11 +66,15 @@ they can be delivered to the sync targets.`,
 			if opts.path == "" {
 				return cli.MisuseError("--path is required")
 			}
+			tags, err := cmdutil.ParseTagFlags(opts.tags)
+			if err != nil {
+				return err
+			}
 			api, err := f.Client()
 			if err != nil {
 				return err
 			}
-			s, _, err := api.CreateSecret(cmd.Context(), client.CreateSecretRequest{
+			s, _, err := api.CreateSecret(cmd.Context(), client.CreateSecretRequest{Tags: tags,
 				Name:       name,
 				SecretPath: opts.path,
 				Sync:       targets,
@@ -87,6 +93,7 @@ they can be delivered to the sync targets.`,
 		},
 	}
 
+	cmdutil.AddTagFlag(cmd, &opts.tags, "secret")
 	cmd.Flags().StringVar(&opts.path, "path", "", "Vault path containing the values, e.g. apps/shop/api (required)")
 	cmd.Flags().StringArrayVar(&opts.sync, "sync", nil, "Sync target as cluster:namespace[:secretName]; repeatable")
 	cmd.Flags().StringArrayVar(&opts.syncKeys, "sync-key", nil, "Selected key as cluster:namespace:key; repeatable")

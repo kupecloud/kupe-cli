@@ -15,6 +15,7 @@ import (
 )
 
 type createOpts struct {
+	tags                      []string
 	logicalDatabases, schemas []string
 	roles                     []string
 	extensions                []string
@@ -136,6 +137,10 @@ With --pooler the wait also checks that the pooler is ready.`,
 			if err != nil {
 				return err
 			}
+			tags, err := cmdutil.ParseTagFlags(opts.tags)
+			if err != nil {
+				return err
+			}
 			api, err := f.Client()
 			if err != nil {
 				return err
@@ -148,7 +153,7 @@ With --pooler the wait also checks that the pooler is ready.`,
 				fmt.Fprintf(f.IOStreams.ErrOut, "Using the source's storage, %s; pass --storage to give the new database more.\n", opts.storage)
 			}
 
-			req := client.CreateDatabaseRequest{
+			req := client.CreateDatabaseRequest{Tags: tags,
 				Name:             name,
 				Engine:           opts.engine,
 				Version:          opts.version,
@@ -209,6 +214,7 @@ With --pooler the wait also checks that the pooler is ready.`,
 		},
 	}
 
+	cmdutil.AddTagFlag(cmd, &opts.tags, "database")
 	cmd.Flags().StringArrayVar(&opts.logicalDatabases, "logical-database", nil, "PostgreSQL database to add after the first; repeat for each (unavailable with restore flags)")
 	cmd.Flags().StringArrayVar(&opts.schemas, "schema", nil, "Schema to create as [DATABASE.]SCHEMA; default the first database; repeat for each (unavailable with restore flags)")
 	cmd.Flags().StringSliceVar(&opts.roles, "roles", nil, "Declared group roles, comma-separated; the platform grants them no privileges")

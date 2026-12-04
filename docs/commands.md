@@ -410,6 +410,8 @@ script can decide to retry.
 
 ## `kupe cluster` — Cluster lifecycle
 
+`kupe cluster tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
+
 ### `kupe cluster list`
 
 List clusters in the current tenant. Default table columns (from `GET /api/v1/tenants/{tenant}/clusters`):
@@ -795,6 +797,8 @@ Prompts on TTY; requires `--yes` on non-TTY.
 
 ## `kupe secret` — Secret definitions and delivery
 
+`kupe secret tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
+
 A secret definition names a Vault path and the cluster namespaces that receive
 its values. Deleting the definition keeps the stored values.
 
@@ -971,6 +975,8 @@ segments. When Vault is switched off, all three commands exit 7 with
 
 ## `kupe app` — Apps
 
+`kupe app tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
+
 An app is one stateless web service deployed from an existing image into one or
 more environments. Each environment runs on a cluster you choose. Deleting an
 app never deletes a cluster. `apps` is an alias for `app`.
@@ -993,6 +999,8 @@ app never deletes a cluster. `apps` is an alias for `app`.
 
 ### `kupe app env`
 
+`kupe app env tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
+
 `environment` is an alias for `env`.
 
 ```bash
@@ -1011,7 +1019,7 @@ kupe app env update shop production --database main=orders
 Create and update accept a YAML or JSON specification with `-f FILE`; `-f -`
 reads stdin. Unknown fields, duplicate fields and multiple documents are refused.
 The file uses the API fields `environment` (create only), `cluster` (create only),
-`deletionProtection`, `runtime`, `secrets`, `domains` and `databases` (a list of
+`deletionProtection`, `runtime`, `secrets`, `domains`, `tags` (create only) and `databases` (a list of
 `{name, database, logicalDatabase, env}`). Flags override file values.
 Files are bounded to 1 MiB.
 
@@ -1300,6 +1308,8 @@ including a rolling-hour image-resolution budget delay; invalid headers are omit
 ---
 
 ## `kupe database` — Databases
+
+`kupe database tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
 
 Alias: `kupe db`. Manages PostgreSQL databases and their bindings into
 cluster namespaces. A database belongs to the tenant, not to a cluster:
@@ -1756,6 +1766,8 @@ As `kupe cluster wait`: `--for running|pending|provisioning|upgrading|degraded|t
 
 ### `kupe database binding` — Bind a database into cluster namespaces
 
+`kupe database binding tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
+
 A binding grants one role of one database to up to 10 namespaces of one
 cluster. Each namespace gets a Service named after the database and a
 credentials Secret (the same Secret name in every namespace), and a network
@@ -2026,6 +2038,8 @@ a kupe-api that predates them.
 
 ## `kupe registry` — Container registry
 
+`kupe registry tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
+
 The tenant's private container registry. A tenant has at most one registry
 and it is always named `registry`, so no command takes a registry name or a
 `--registry` flag. Images live at `registry.kupe.cloud/TENANT/REPOSITORY:TAG`.
@@ -2174,6 +2188,8 @@ namespace already has a Secret of that name the platform did not create (exit
 namespaces (exit `1` with the connection's message).
 
 ### `kupe registry connection`
+
+`kupe registry connection tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
 
 | Command | Description |
 | --- | --- |
@@ -2625,7 +2641,9 @@ These commands are not in v1 and will land in later phases:
   `kubectl create configmap`.
 - `kupe tui` — k9s-like interactive view. See [tui.md](./tui.md).
 
-## Tag filters on resource lists
+## Resource tags
+
+### Tag filters on resource lists
 
 `--tag key` (presence) and `--tag key=value` (exact value) are repeatable on
 `cluster list`, `database list`, `registry list`, `app list`, `app env list`,
@@ -2636,4 +2654,70 @@ case-sensitive user or platform tags. `--phase` can be combined on lists that
 support it. See [output.md](./output.md#resource-tag-output) for tag display and
 [the tag inspection runbook](../runbooks/resource-tags.md) for troubleshooting.
 
-Tag mutation commands and `--tag` on create are delivered separately by TAG-10.
+### Tag commands
+
+All eight kinds share the same verbs and accept `-o` for the updated resource,
+including its `Tags:` row in the default detail view:
+
+| Group | Resource arguments | Example |
+| --- | --- | --- |
+| `kupe cluster tag` | `NAME` | `kupe cluster tag set web --tag team=payments --tag cost-centre=` |
+| `kupe database tag` | `NAME` | `kupe database tag remove orders team` |
+| `kupe registry tag` | None (the tenant's single registry) | `kupe registry tag clear` |
+| `kupe app tag` | `NAME` | `kupe app tag set shop --tag team=payments` |
+| `kupe app env tag` | `APP ENV` | `kupe app env tag set shop prod --tag team=payments` |
+| `kupe secret tag` | `NAME` | `kupe secret tag remove credentials team` |
+| `kupe database binding tag` | `DATABASE NAME` | `kupe database binding tag clear orders orders-web-owner` |
+| `kupe registry connection tag` | `CLUSTER` | `kupe registry connection tag set web --tag team=payments` |
+
+- `set RESOURCE --tag key=value [--tag key=value ...]` merges the supplied pairs
+  into the current user map. At least one `--tag` is required. Empty values are
+  valid; commas and extra `=` characters are literal. Duplicate flag keys and
+  assignments missing `=` are misuse (exit `2`). Keys are case-sensitive and
+  neither keys nor values are trimmed.
+- `remove RESOURCE KEY [KEY ...]` deletes the named user keys. If any key is
+  absent, the whole edit is refused with exit `4`, for example
+  `cluster "web" has no tag "team"` or `registry has no tag "team"`.
+- `clear RESOURCE` clears all user tags. On the wire this is `"tags":{}`; the
+  API removes the stored user-tag annotation.
+
+Each edit reads the current map and sends only its replacement with the current
+ETag. A concurrent change (412) causes one re-read and retry; a second conflict
+exits `5` with `concurrent update contention; retry`. An unchanged result sends
+no PATCH, renders the current item, and writes
+`Tags unchanged: nothing to update.` to stderr.
+
+Only user tags can be edited. Platform tags (`app` and `environment`) are shown
+separately and never included in tag writes. App-owned secret copies and database
+bindings refuse tag edits with the API's message verbatim; tag their app
+environment instead. Tag edits require the existing manage permission (tenant
+admin); readonly keys may view and filter. Tags grant no permissions and never
+trigger deployment or restart. Admission remains authoritative for validation.
+
+`kupe registry tag delete REPOSITORY:TAG` continues to remove an **image tag**;
+`set`, `remove` and `clear` edit the registry resource's **user tags**.
+
+### Tags on create
+
+`--tag key=value` repeats on each of these create operations. Its help is
+`Tag to set on the new <noun>: key=value; repeat for more`.
+
+| Command | Noun |
+| --- | --- |
+| `kupe cluster create NAME` | cluster |
+| `kupe database create NAME` | database |
+| `kupe registry create` | registry |
+| `kupe app create NAME` | app |
+| `kupe app env create APP ENV` | app environment |
+| `kupe secret create NAME` | secret |
+| `kupe database binding add DATABASE` | database binding |
+| `kupe registry connect CLUSTER` | cluster connection |
+
+For example, `kupe secret create credentials --path apps/shop --wait=false
+--tag team=payments --tag cost-centre=` creates a definition with two user tags.
+Malformed assignments fail with exit `2` before any API request.
+
+On app environment create, file `tags` are merged with the flag pairs; flags win
+on the same key and other file tags stay. `app env update` never writes tags,
+even when its environment file contains them; use `app env tag` to edit tags.
+`app deploy` has no `--tag` flag.

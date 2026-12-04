@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 
 	"github.com/kupecloud/kupe-cli/internal/client"
 )
@@ -66,9 +67,12 @@ func (f *Fake) Apps() client.AppAPI {
 			name: func(req client.CreateAppRequest) string { return req.Name },
 			build: func(req client.CreateAppRequest) *client.App {
 				f.AppCreates = append(f.AppCreates, req)
-				return &client.App{Name: req.Name, UID: "app-uid", Generation: 1, DeletionProtection: req.DeletionProtection == nil || *req.DeletionProtection, Status: &client.AppStatus{Phase: client.PhaseRunning, ObservedGeneration: 1}}
+				return &client.App{Tags: maps.Clone(req.Tags), Name: req.Name, UID: "app-uid", Generation: 1, DeletionProtection: req.DeletionProtection == nil || *req.DeletionProtection, Status: &client.AppStatus{Phase: client.PhaseRunning, ObservedGeneration: 1}}
 			},
 			apply: func(app *client.App, req client.PatchAppRequest) {
+				if req.Tags != nil {
+					app.Tags = maps.Clone(*req.Tags)
+				}
 				f.AppPatches = append(f.AppPatches, req)
 				if req.DeletionProtection != nil {
 					app.DeletionProtection = *req.DeletionProtection
@@ -105,9 +109,12 @@ func (f *Fake) AppEnvironments(app string) client.AppEnvironmentAPI {
 			name: func(req client.CreateAppEnvironmentRequest) string { return req.Environment },
 			build: func(req client.CreateAppEnvironmentRequest) *client.AppEnvironment {
 				f.AppEnvironmentCreates = append(f.AppEnvironmentCreates, req)
-				return &client.AppEnvironment{Name: app + "-" + req.Environment, App: app, Environment: req.Environment, Cluster: req.Cluster, UID: "env-uid", Generation: 1, DeploymentRevision: 1, DeletionProtection: req.DeletionProtection == nil || *req.DeletionProtection, Runtime: req.Runtime, Secrets: req.Secrets, Domains: req.Domains, Databases: req.Databases, Status: &client.AppEnvironmentStatus{Phase: client.PhaseRunning, ObservedGeneration: 1}}
+				return &client.AppEnvironment{Tags: maps.Clone(req.Tags), Name: app + "-" + req.Environment, App: app, Environment: req.Environment, Cluster: req.Cluster, UID: "env-uid", Generation: 1, DeploymentRevision: 1, DeletionProtection: req.DeletionProtection == nil || *req.DeletionProtection, Runtime: req.Runtime, Secrets: req.Secrets, Domains: req.Domains, Databases: req.Databases, Status: &client.AppEnvironmentStatus{Phase: client.PhaseRunning, ObservedGeneration: 1}}
 			},
 			apply: func(env *client.AppEnvironment, req client.PatchAppEnvironmentRequest) {
+				if req.Tags != nil {
+					env.Tags = maps.Clone(*req.Tags)
+				}
 				f.AppEnvironmentPatches = append(f.AppEnvironmentPatches, req)
 				if req.Runtime != nil {
 					env.Runtime = mergeAppRuntime(env.Runtime, req)

@@ -50,6 +50,9 @@ storage for every hour its volume is bound.`,
 	cmd.AddCommand(newWaitCmd(f))
 	cmd.AddCommand(newBindingCmd(f))
 	cmd.AddCommand(newBackupCmd(f))
+	cmd.AddCommand(cmdutil.TagCmd(f, service.Tagger(func(tags *map[string]string) *client.PatchDatabaseRequest {
+		return &client.PatchDatabaseRequest{Tags: tags}
+	})))
 	return cmd
 }
 
@@ -57,6 +60,7 @@ storage for every hour its volume is bound.`,
 // delete are built from it, and create, update and rotate-credentials wait
 // and translate through it.
 var service = cmdutil.Service[client.Database, client.CreateDatabaseRequest, client.PatchDatabaseRequest]{
+	Tags: func(item *client.Database) map[string]string { return item.Tags },
 	Noun: noun,
 	API:  client.Interface.Databases,
 	Phase: func(db *client.Database) string {

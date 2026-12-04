@@ -14,6 +14,7 @@ import (
 )
 
 type createOpts struct {
+	tags             []string
 	displayName      string
 	version          string
 	cpu              string
@@ -63,6 +64,10 @@ your tenant's pool. Run "kupe plan list" to see the pool your plan grants.`,
 			if err != nil {
 				return err
 			}
+			tags, err := cmdutil.ParseTagFlags(opts.tags)
+			if err != nil {
+				return err
+			}
 			api, err := f.Client()
 			if err != nil {
 				return err
@@ -82,7 +87,7 @@ your tenant's pool. Run "kupe plan list" to see the pool your plan grants.`,
 			// on the wire so a future re-introduction (likely under a
 			// different shape, e.g. a node-pool reference) doesn't require
 			// a wire-format change here.
-			req := client.CreateClusterRequest{
+			req := client.CreateClusterRequest{Tags: tags,
 				Name:             name,
 				DisplayName:      displayName,
 				Type:             "shared",
@@ -112,6 +117,7 @@ your tenant's pool. Run "kupe plan list" to see the pool your plan grants.`,
 		},
 	}
 
+	cmdutil.AddTagFlag(cmd, &opts.tags, "cluster")
 	cmd.Flags().StringVar(&opts.displayName, "display-name", "", "Deprecated and ignored: the cluster NAME is its display name")
 	_ = cmd.Flags().MarkDeprecated("display-name", "clusters have no separate display name; the NAME is used everywhere")
 	cmd.Flags().StringVar(&opts.version, "version", "", "Kubernetes minor version (e.g. 1.36). Defaults to the platform default if unset.")

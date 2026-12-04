@@ -15,6 +15,7 @@ import (
 )
 
 var appService = cmdutil.Service[client.App, client.CreateAppRequest, client.PatchAppRequest]{
+	Tags: func(item *client.App) map[string]string { return item.Tags },
 	Noun: "app", API: func(api client.Interface) client.ResourceAPI[client.App, client.CreateAppRequest, client.PatchAppRequest] {
 		return api.Apps()
 	},
@@ -50,6 +51,9 @@ app and every environment before deleting. Type the app name to confirm, or use
 		return availableWaitHint(deleteRun(cmd, args))
 	}
 	cmd.AddCommand(list, appService.GetCmd(f, cmdutil.Help{Short: "Show an app and its environments"}), newAppCreateCmd(f), newAppUpdateCmd(f), deleteCmd, newEnvCmd(f), newDeployCmd(f), newRetryCmd(f), newWaitCmd(f), newReleasesCmd(f), newImageCmd(f))
+	cmd.AddCommand(cmdutil.TagCmd(f, appService.Tagger(func(tags *map[string]string) *client.PatchAppRequest {
+		return &client.PatchAppRequest{Tags: tags}
+	})))
 	return cmd
 }
 func validateName(name, field string, maximum int) error {
@@ -60,12 +64,17 @@ func validateName(name, field string, maximum int) error {
 }
 func newAppCreateCmd(f *cli.Factory) *cobra.Command {
 	var noProtection bool
+	var tags []string
 	var output string
 	cmd := &cobra.Command{Use: "create NAME", Short: "Create an app", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		if err := validateName(args[0], "app", 32); err != nil {
 			return err
 		}
 		format, err := printer.Resolve(f, output)
+		if err != nil {
+			return err
+		}
+		userTags, err := cmdutil.ParseTagFlags(tags)
 		if err != nil {
 			return err
 		}
@@ -78,12 +87,13 @@ func newAppCreateCmd(f *cli.Factory) *cobra.Command {
 			v := false
 			protection = &v
 		}
-		item, _, err := api.Apps().Create(cmd.Context(), client.CreateAppRequest{Name: args[0], DeletionProtection: protection})
+		item, _, err := api.Apps().Create(cmd.Context(), client.CreateAppRequest{Tags: userTags, Name: args[0], DeletionProtection: protection})
 		if err != nil {
 			return translateErr(err, "", args[0])
 		}
 		return printer.App.One(f.IOStreams, format, item)
 	}}
+	cmdutil.AddTagFlag(cmd, &tags, "app")
 	cmd.Flags().BoolVar(&noProtection, "no-deletion-protection", false, "Create with deletion protection off")
 	cmd.Flags().StringVarP(&output, "output", "o", "", printer.OutputHelpGet)
 	return cmd

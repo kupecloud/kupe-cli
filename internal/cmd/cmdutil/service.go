@@ -31,6 +31,8 @@ type Service[T, C, P any] struct {
 	Converge Converge[*T]
 	// Printer renders the resource.
 	Printer printer.Resource[T]
+	// Tags reads the user map for tag edits, excluding platform tags.
+	Tags func(*T) map[string]string
 	// Translate maps the service's refusals onto CLI errors; name is the
 	// resource acted on, "" when none. Nil means TranslateCommon alone.
 	Translate func(err error, name string) error
@@ -39,6 +41,27 @@ type Service[T, C, P any] struct {
 	// and delete then take no NAME and act on it, and progress labels and
 	// hints leave the name out ("kupe registry get").
 	Singleton string
+}
+
+// Tagger derives guarded tag writes from this service's API and printer.
+// patch must populate only Tags in the resource's patch request.
+func (s Service[T, C, P]) Tagger(patch func(*map[string]string) *P) Tagger[T] {
+	use := "NAME"
+	if s.Singleton != "" {
+		use = ""
+	}
+	return Tagger[T]{Noun: s.Noun, Use: use, Tags: s.Tags, Render: s.Printer.One,
+		Translate: func(err error, args []string) error { return s.translate(err, s.target(args)) },
+		Update: func(ctx context.Context, api client.Interface, args []string, mutate func(*T) *map[string]string) (*T, error) {
+			return s.API(api).UpdateRMW(ctx, s.target(args), func(current *T) *P {
+				tags := mutate(current)
+				if tags == nil {
+					return nil
+				}
+				return patch(tags)
+			})
+		},
+	}
 }
 
 // subject is what the service's waits and hints are about.

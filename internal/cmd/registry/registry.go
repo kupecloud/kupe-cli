@@ -67,6 +67,7 @@ chosen namespaces a Secret that pushes to it.
 // are built from it, and create and wait wait and translate through it. Its
 // one resource is always client.RegistryName.
 var service = cmdutil.Service[client.Registry, client.CreateRegistryRequest, client.PatchRegistryRequest]{
+	Tags: func(item *client.Registry) map[string]string { return item.Tags },
 	Noun: noun,
 	API:  client.Interface.Registries,
 	Phase: func(r *client.Registry) string {
@@ -165,6 +166,7 @@ prints "registry/registry running" or "registry/registry deleted".`,
 }
 
 type createOpts struct {
+	tags                 []string
 	storageLimit         string
 	noDeletionProtection bool
 	wait                 bool
@@ -202,11 +204,15 @@ the registry with --no-deletion-protection.`,
 			if err != nil {
 				return err
 			}
+			tags, err := cmdutil.ParseTagFlags(opts.tags)
+			if err != nil {
+				return err
+			}
 			api, err := f.Client()
 			if err != nil {
 				return err
 			}
-			req := client.CreateRegistryRequest{Name: client.RegistryName, StorageLimit: opts.storageLimit}
+			req := client.CreateRegistryRequest{Tags: tags, Name: client.RegistryName, StorageLimit: opts.storageLimit}
 			if opts.noDeletionProtection {
 				off := false
 				req.DeletionProtection = &off
@@ -232,6 +238,7 @@ the registry with --no-deletion-protection.`,
 			return nil
 		},
 	}
+	cmdutil.AddTagFlag(cmd, &opts.tags, "registry")
 	cmd.Flags().StringVar(&opts.storageLimit, "storage-limit", "", "Most the registry may store, in Mi, Gi or Ti (e.g. 5Gi); default the plan's cap")
 	cmd.Flags().BoolVar(&opts.noDeletionProtection, "no-deletion-protection", false, "Create without deletion protection (it is on by default)")
 	cmd.Flags().BoolVar(&opts.wait, "wait", true, "Wait for the registry to be ready before returning")

@@ -100,8 +100,7 @@ func newRootCmdWithFactory(io *cli.IOStreams, flags *cli.GlobalFlags, factory *c
 Run "kupe auth login" to get started, then "kupe cluster create NAME"
 to provision a cluster.
 
-Kupe is in alpha: free to use, no SLA, and nothing is charged.
-What that means: https://kupe.cloud/alpha
+Kupe is in beta. See https://kupe.cloud/beta
 
 Full reference: https://docs.kupe.cloud/platform/kupe-cli/`,
 		Version:       fmt.Sprintf("%s (commit %s, built %s)", build.Version, build.Commit, build.Date),

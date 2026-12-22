@@ -461,6 +461,8 @@ Created:            2026-04-08T09:00:00Z (12d ago)
 
 `Version Support` shows the Kubernetes end-of-support state and date (`supported until`, `ends`, `ended`, or the platform's message when the version is no longer supported). It is omitted when the platform sets none. `-o json` / `-o yaml` carry `status.versionEndOfSupport` and the `VersionEndOfSupport` entry in `status.conditions`.
 
+`Automatic Upgrade` shows when the platform will move the cluster to the next Kubernetes minor version (for example `to 1.37 on or after 2027-06-28 06:00 UTC`, always in UTC). It is omitted when no upgrade is scheduled or automatic upgrades are paused. `-o json` / `-o yaml` carry `status.automaticUpgrade` (`from`, `to`, `at`, `paused`).
+
 Exits `4` if the cluster doesn't exist.
 
 ### `kupe cluster create NAME`

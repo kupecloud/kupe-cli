@@ -69,6 +69,9 @@ type ClusterStatus struct {
 	// Conditions are the operator's status conditions. The CLI reads
 	// VersionEndOfSupport (reason + message) from them.
 	Conditions []ClusterCondition `json:"conditions,omitempty" yaml:"conditions,omitempty"`
+	// AutomaticUpgrade is the scheduled move to the next Kubernetes minor at
+	// end of support. Nil when none is scheduled.
+	AutomaticUpgrade *ClusterAutomaticUpgrade `json:"automaticUpgrade,omitempty" yaml:"automaticUpgrade,omitempty"`
 	// HAConfigured is true once the operator has confirmed both 3/3 apiserver
 	// replicas AND 3/3 deployed-etcd replicas are Ready. Etcd readiness is
 	// required because the OSS deployed-etcd path runs etcd in its own
@@ -89,6 +92,17 @@ type ClusterStatus struct {
 	// etcd quorum loss takes writes offline.
 	HAEtcdReplicasReady   int32 `json:"haEtcdReplicasReady,omitempty" yaml:"haEtcdReplicasReady,omitempty"`
 	HAEtcdReplicasDesired int32 `json:"haEtcdReplicasDesired,omitempty" yaml:"haEtcdReplicasDesired,omitempty"`
+}
+
+// ClusterAutomaticUpgrade is status.automaticUpgrade. The fields carry no
+// omitempty so -o json / yaml print them as received.
+type ClusterAutomaticUpgrade struct {
+	From string `json:"from" yaml:"from"`
+	To   string `json:"to" yaml:"to"`
+	// At is the earliest time the upgrade can start (RFC 3339).
+	At string `json:"at" yaml:"at"`
+	// Paused is true while automatic upgrades are paused; At may then not apply.
+	Paused bool `json:"paused" yaml:"paused"`
 }
 
 // ClusterCondition is one entry of status.conditions.

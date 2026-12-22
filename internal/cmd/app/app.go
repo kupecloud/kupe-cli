@@ -83,14 +83,14 @@ func reviewAppDelete(ctx context.Context, api client.Interface, name string) (fu
 }
 
 func appDeleteWarning(environments []string) string {
-	const secrets = " Each environment's own Vault entry, where its secrets are stored by default, is permanently deleted unless a secret or another environment outside that environment still uses it. Clusters and other Vault entries are kept."
+	const vaultNote = " Each environment's own Vault entry, where its secrets are stored by default, is permanently deleted unless a secret or another environment outside that environment still uses it. Clusters and other Vault entries are kept."
 	switch len(environments) {
 	case 0:
 		return "The app has no environments. Clusters and Vault entries are kept."
 	case 1:
-		return "Its environment " + environments[0] + " is deleted first, with its namespace and everything in it." + secrets
+		return "Its environment " + environments[0] + " is deleted first, with its namespace and everything in it." + vaultNote
 	}
-	return fmt.Sprintf("Its %d environments (%s) are deleted first, with their namespaces and everything in them.", len(environments), strings.Join(environments, ", ")) + secrets
+	return fmt.Sprintf("Its %d environments (%s) are deleted first, with their namespaces and everything in them.", len(environments), strings.Join(environments, ", ")) + vaultNote
 }
 
 // translateAppDelete explains a 412: the app or its environments changed

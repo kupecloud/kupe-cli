@@ -278,6 +278,11 @@ type Delete struct {
 	Translate func(err error, name string) error
 	// WaitTimeout is the --wait-timeout default.
 	WaitTimeout time.Duration
+	// Review, when set, reads what the delete removes before the warning, so
+	// the warning names it and the delete sends exactly what was shown. It
+	// returns the warning and the delete that take the place of Warning and
+	// the plain DELETE. Its errors go through Translate.
+	Review func(ctx context.Context, api client.Interface, name string) (warning func(*cli.IOStreams), del func(context.Context) error, err error)
 }
 
 // DeleteCmd builds `delete NAME`: warning, confirmation, DELETE, then by
@@ -305,8 +310,19 @@ func (s Service[T, C, P]) DeleteCmd(f *cli.Factory, opts Delete) *cobra.Command 
 			if err != nil {
 				return err
 			}
-			if !yes && opts.Warning != nil {
-				opts.Warning(io, name)
+			warning := func(io *cli.IOStreams) {
+				if opts.Warning != nil {
+					opts.Warning(io, name)
+				}
+			}
+			del := func(ctx context.Context) error { return s.API(api).Delete(ctx, name) }
+			if opts.Review != nil {
+				if warning, del, err = opts.Review(cmd.Context(), api, name); err != nil {
+					return translate(err, name)
+				}
+			}
+			if !yes {
+				warning(io)
 			}
 			confirm := cli.ConfirmDelete
 			if opts.ConfirmByName {
@@ -315,7 +331,7 @@ func (s Service[T, C, P]) DeleteCmd(f *cli.Factory, opts Delete) *cobra.Command 
 			if err := confirm(io, yes, s.Noun, name); err != nil {
 				return err
 			}
-			if err := s.API(api).Delete(cmd.Context(), name); err != nil {
+			if err := del(cmd.Context()); err != nil {
 				return translate(err, name)
 			}
 			if !wait {

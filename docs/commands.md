@@ -993,7 +993,11 @@ app never deletes a cluster. `apps` is an alias for `app`.
   refuses the delete, or keeps failing for about five minutes, the environment is
   still deleted and the entry is left; remove it with
   `kupe secret purge --path apps/APP/ENV`. Clusters and other Vault entries are
-  kept. Turn protection off on the app and every environment first. Type the app name to confirm, or pass
+  kept. Turn protection off on the app and every environment first. The
+  confirmation names the app's environments, and the delete sends exactly that
+  list: if an environment is added or removed, or the app changes, before the
+  delete is sent, nothing is deleted and the command exits `5` so you can review
+  again. Type the app name to confirm, or pass
   `--yes` (required without a TTY). The command waits until the app is gone;
   `--wait=false` returns when deletion is accepted.
 
@@ -1090,7 +1094,7 @@ kupe app env update shop production --database reports=orders/analytics:REPORTS_
 The hidden `--env` alias for `--set-env` has been removed. Use `--set-env` on
 create, update and deploy; `--env` is now refused as an unknown flag.
 
-On create, unset resources default to requests `250m`/`256Mi` and limits `1`/`512Mi`.
+On create, unset resources default to requests `50m`/`64Mi` and limits `1`/`512Mi`.
 On update, unset fields keep their current values. A request cannot exceed its
 limit: for example, raising `--cpu` above the current limit also needs a higher
 `--cpu-limit`. The command sends all four effective resource values together.
@@ -1259,12 +1263,17 @@ environment. Deploy and retry use the same release wait after their accepted
 generation has been observed. Successful recovery does not change a failed
 requested release into success.
 
+While the platform holds a release back, for example because it does not fit in
+its cluster or a database is not ready, the wait prints the reason once, as
+`release N is waiting: REASON`. A failed release's error gives the reason it failed
+and suggests `kupe app releases APP ENV --number N`.
+
 | Exit | Outcome |
 | --- | --- |
 | 0 | The requested release succeeded. |
 | 1 | The requested release failed or was superseded. When available, output names the current newer requested release. |
 | 7 | The requested release could not be identified after the environment changed. Inspect its current state before deploying again. |
-| 8 | The wait timed out; the error names the release when observed and prints `kupe app wait APP ENV` to resume. |
+| 8 | The wait timed out; the error names the release when observed, gives the reason when the platform is holding it back, and prints `kupe app wait APP ENV` to resume. |
 | 130 | Waiting was interrupted; the deployment may still be in progress. |
 
 Before a release has been identified, a newer environment generation can make the
@@ -1301,7 +1310,8 @@ Resolve prints the immutable digest reference, platforms, numeric user and expos
 TCP ports. JSON prints the resolution as returned by the API. Images must come
 from an approved registry, support linux/amd64 and run with a non-root numeric `USER`.
 The CLI explains missing or inaccessible images, registry unavailability, unsupported
-platforms and policy refusals separately. Registry unavailability includes a parsed
+platforms and policy refusals separately. A policy refusal names the rule the image
+broke. Registry unavailability includes a parsed
 Retry-After hint when the API supplies one. The hint keeps the server's interval,
 including a rolling-hour image-resolution budget delay; invalid headers are omitted.
 

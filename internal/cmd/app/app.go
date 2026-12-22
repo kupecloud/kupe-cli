@@ -2,7 +2,10 @@
 package app
 
 import (
+	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -43,9 +46,9 @@ or keeps failing for about five minutes, the environment is still deleted and
 the entry is left; remove it with kupe secret purge --path apps/APP/ENV.
 Clusters and other Vault entries are kept. Turn off deletion protection on the
 app and every environment before deleting. Type the app name to confirm, or use
---yes. By default, wait until the app is gone.`}, ConfirmByName: true, Warning: func(io *cli.IOStreams, _ string) {
-		fmt.Fprintln(io.ErrOut, "Every environment is deleted first, with its namespace and everything in it. Each environment's own Vault entry, where its secrets are stored by default, is permanently deleted unless a secret or another environment outside that environment still uses it. Clusters and other Vault entries are kept.")
-	}, WaitTimeout: 30 * time.Minute})
+--yes. The confirmation names the environments; if they change before the
+delete is sent, nothing is deleted and you review them again. By default, wait
+until the app is gone.`}, ConfirmByName: true, Review: reviewAppDelete, Translate: translateAppDelete, WaitTimeout: 30 * time.Minute})
 	deleteRun := deleteCmd.RunE
 	deleteCmd.RunE = func(cmd *cobra.Command, args []string) error {
 		return availableWaitHint(deleteRun(cmd, args))
@@ -56,6 +59,49 @@ app and every environment before deleting. Type the app name to confirm, or use
 	})))
 	return cmd
 }
+
+// reviewAppDelete reads the app and its environments before the confirmation.
+// The delete sends exactly the environments the warning named, pinned to the
+// app version read here, so kupe-api refuses it if either has changed.
+func reviewAppDelete(ctx context.Context, api client.Interface, name string) (func(*cli.IOStreams), func(context.Context) error, error) {
+	_, etag, err := api.Apps().Get(ctx, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	items, err := api.AppEnvironments(name).List(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	environments := make([]string, 0, len(items))
+	for _, item := range items {
+		environments = append(environments, item.Environment)
+	}
+	slices.Sort(environments)
+	warning := func(io *cli.IOStreams) { fmt.Fprintln(io.ErrOut, appDeleteWarning(environments)) }
+	del := func(ctx context.Context) error { return api.Apps().DeleteReviewed(ctx, name, etag, environments) }
+	return warning, del, nil
+}
+
+func appDeleteWarning(environments []string) string {
+	const secrets = " Each environment's own Vault entry, where its secrets are stored by default, is permanently deleted unless a secret or another environment outside that environment still uses it. Clusters and other Vault entries are kept."
+	switch len(environments) {
+	case 0:
+		return "The app has no environments. Clusters and Vault entries are kept."
+	case 1:
+		return "Its environment " + environments[0] + " is deleted first, with its namespace and everything in it." + secrets
+	}
+	return fmt.Sprintf("Its %d environments (%s) are deleted first, with their namespaces and everything in them.", len(environments), strings.Join(environments, ", ")) + secrets
+}
+
+// translateAppDelete explains a 412: the app or its environments changed
+// after the confirmation, so nothing was deleted.
+func translateAppDelete(err error, name string) error {
+	if client.ErrorCode(err) == "precondition_failed" {
+		return cli.ConflictError("the app or its environments changed since the review; nothing was deleted").WithHint("review them again: kupe app delete " + name)
+	}
+	return appService.TranslateDelete(err, name)
+}
+
 func validateName(name, field string, maximum int) error {
 	if len(name) > maximum || len(validation.IsDNS1123Label(name)) > 0 || stringsContainDelimiter(name) {
 		return cli.MisuseError(fmt.Sprintf("%s must be 1–%d lowercase letters or digits, with single hyphens between them", field, maximum))

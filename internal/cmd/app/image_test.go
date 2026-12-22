@@ -42,7 +42,6 @@ func TestImageResolveExplainsEachRefusalAndRetryAfterWithoutRawData(t *testing.T
 		{"image_not_found", 404, 4, "not found or not accessible"},
 		{"image_unavailable", 503, 7, "temporarily unavailable"},
 		{"image_platform_unsupported", 400, 2, "linux/amd64"},
-		{"image_policy_denied", 400, 2, "non-root numeric USER"},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			fake := clienttest.New()
@@ -56,6 +55,21 @@ func TestImageResolveExplainsEachRefusalAndRetryAfterWithoutRawData(t *testing.T
 				t.Fatalf("hint=%+v", ce)
 			}
 		})
+	}
+}
+
+func TestImagePolicyRefusalNamesTheBrokenRule(t *testing.T) {
+	const rule = "the image must run as a non-root numeric USER"
+	for _, tc := range []struct{ message, want string }{
+		{rule, rule},
+		{"", "image must use an approved registry and a non-root numeric USER (for example USER 101)"},
+	} {
+		fake := clienttest.New()
+		fake.ResolveAppImageErr = &client.APIError{StatusCode: 400, Code: "image_policy_denied", Message: tc.message, RequestID: "safe-image-id"}
+		_, _, err := run(factoryWith(fake), "image", "resolve", "hello:release")
+		if cli.ExitCode(err) != cli.ExitMisuse || !strings.HasPrefix(err.Error(), tc.want) || !strings.Contains(err.Error(), "safe-image-id") || strings.Count(err.Error(), tc.want) != 1 {
+			t.Fatalf("err=%v", err)
+		}
 	}
 }
 

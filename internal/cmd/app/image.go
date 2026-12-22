@@ -60,7 +60,8 @@ func imageError(err error) error {
 	case "image_platform_unsupported":
 		message = "image does not support linux/amd64"
 	case "image_policy_denied":
-		message = "image must use an approved registry and a non-root numeric USER (for example USER 101)"
+		// kupe-api names the rule the image broke in a tenant-safe sentence.
+		return cli.WrapAPI(code, "image must use an approved registry and a non-root numeric USER (for example USER 101)", err)
 	default:
 		return releaseRequestError(err, "", "", false)
 	}

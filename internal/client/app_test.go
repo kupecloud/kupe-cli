@@ -199,3 +199,35 @@ func TestAppEnvironmentWireUsesRuntimeKey(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAppDeleteReviewedSendsTheReviewedEnvironmentsAndETag(t *testing.T) {
+	const etag = `"app.7"`
+	for _, tc := range []struct {
+		name         string
+		environments []string
+		want         string
+	}{
+		{"none", nil, `{"confirm":"shop","environments":[]}`},
+		{"two", []string{"preview", "production"}, `{"confirm":"shop","environments":["preview","production"]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodDelete || r.URL.EscapedPath() != "/api/v1/tenants/acme/apps/shop" || r.Header.Get("If-Match") != etag {
+					t.Errorf("method=%s path=%s If-Match=%q", r.Method, r.URL.EscapedPath(), r.Header.Get("If-Match"))
+				}
+				var body json.RawMessage
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Fatal(err)
+				}
+				if string(body) != tc.want {
+					t.Errorf("body=%s, want %s", body, tc.want)
+				}
+				w.WriteHeader(http.StatusAccepted)
+			}))
+			defer srv.Close()
+			if err := New(srv.URL, "acme", "", "test").Apps().DeleteReviewed(context.Background(), "shop", etag, tc.environments); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

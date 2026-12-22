@@ -70,6 +70,10 @@ exits 8 and prints the command to resume.`, Args: cobra.RangeArgs(1, 2), RunE: f
 // environment's active release or recovery result.
 func waitForRelease(ctx context.Context, io *cli.IOStreams, api client.Interface, app, env string, target releaseTarget, timeout time.Duration) (*client.AppEnvironment, error) {
 	var outcome error
+	// held is the sentence the platform gives for holding the pinned release
+	// (InsufficientClusterCapacity, DatabaseNotReady, ...). Each new sentence
+	// is printed once, and the latest one explains a timeout.
+	held, shown := "", ""
 	get := func(ctx context.Context) (*client.AppEnvironment, string, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, "", err
@@ -144,7 +148,12 @@ func waitForRelease(ctx context.Context, io *cli.IOStreams, api client.Interface
 		if pinned != nil {
 			phase = pinned.Status.Phase
 		}
-		if phase == "" && current.Status.Deployment != nil && releaseName(current.Status.Deployment.Release) == target.name {
+		held = heldReason(pinned)
+		if held != "" && held != shown {
+			fmt.Fprintf(io.ErrOut, "release %d is waiting: %s\n", pinned.Number, held)
+			shown = held
+		}
+		if phase == "" && current.Status.Deployment != nil && current.Status.Deployment.Release.GetName() == target.name {
 			phase = current.Status.Deployment.Phase
 		}
 		switch phase {
@@ -152,6 +161,13 @@ func waitForRelease(ctx context.Context, io *cli.IOStreams, api client.Interface
 			return current, client.PhaseRunning, nil
 		case "Failed":
 			message := "release " + target.name + " failed"
+			hint := "kupe app releases " + app + " " + env
+			if pinned != nil {
+				if cause := strings.TrimSpace(pinned.Status.Message); cause != "" {
+					message += ": " + cause
+				}
+				hint += fmt.Sprintf(" --number %d", pinned.Number)
+			}
 			recovery := ""
 			if pinned != nil && pinned.Status.Recovery != nil {
 				recovery = pinned.Status.Recovery.Phase
@@ -164,7 +180,7 @@ func waitForRelease(ctx context.Context, io *cli.IOStreams, api client.Interface
 			} else if recovery != "" {
 				message += "; recovery: " + recovery
 			}
-			outcome = cli.Wrap(cli.ExitGeneral, "", &releaseFailedError{message: message, terminal: &cmdutil.TerminalPhaseError{Noun: "release", Name: target.name, Phase: "Failed"}})
+			outcome = cli.Wrap(cli.ExitGeneral, "", &releaseFailedError{message: message, terminal: &cmdutil.TerminalPhaseError{Noun: "release", Name: target.name, Phase: "Failed"}}).WithHint(hint)
 			return current, client.PhaseDegraded, nil
 		case "Superseded":
 			message := "release " + target.name + " was superseded"
@@ -194,7 +210,11 @@ func waitForRelease(ctx context.Context, io *cli.IOStreams, api client.Interface
 		if name == "" {
 			name = "not yet observed"
 		}
-		return item, cli.TimeoutError(fmt.Sprintf("timed out waiting for release %s", name)).WithHint("resume wait: " + resume)
+		message := "timed out waiting for release " + name
+		if held != "" {
+			message += "; it is waiting: " + held
+		}
+		return item, cli.TimeoutError(message).WithHint("resume wait: " + resume)
 	}
 	if errors.Is(err, context.Canceled) {
 		return item, cli.New(cli.ExitInterrupted, "stopped waiting; the deployment may still be in progress").WithHint("resume wait: " + resume)
@@ -207,6 +227,15 @@ func waitForRelease(ctx context.Context, io *cli.IOStreams, api client.Interface
 		return item, releaseRequestError(err, app, env, false)
 	}
 	return item, nil
+}
+
+// heldReason is the platform's sentence for a release it is holding back,
+// or "" when the release is not held.
+func heldReason(release *client.AppRelease) string {
+	if release == nil || release.Status.Phase != client.PhasePending || release.Status.Reason == "" {
+		return ""
+	}
+	return strings.TrimSpace(release.Status.Message)
 }
 
 func matchesRelease(release *client.AppRelease, target releaseTarget) bool {
@@ -265,6 +294,18 @@ func effectiveReleaseRuntime(runtime client.AppRuntime) client.AppRuntime {
 	if runtime.Replicas == nil {
 		n := int32(1)
 		runtime.Replicas = &n
+	}
+	// Under autoscaling the operator records replicas as minPods and a zero
+	// CPU target as its default, so the stored replicas never decide a match
+	// (kupe-control-operator CanonicalRuntime).
+	if runtime.Autoscaling != nil {
+		autoscaling := *runtime.Autoscaling
+		if autoscaling.CPUPercent == 0 {
+			autoscaling.CPUPercent = client.DefaultAppCPUPercent
+		}
+		runtime.Autoscaling = &autoscaling
+		minPods := autoscaling.MinPods
+		runtime.Replicas = &minPods
 	}
 	checks := client.AppHealthChecks{}
 	if runtime.HealthChecks != nil {

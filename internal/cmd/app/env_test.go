@@ -25,7 +25,7 @@ func TestEnvironmentResourceFlags(t *testing.T) {
 		code             int
 		cpu, limit, hint string
 	}{
-		{"defaults", nil, 0, "250m", "1", ""},
+		{"defaults", nil, 0, "50m", "1", ""},
 		{"request", []string{"--cpu", "500m"}, 0, "500m", "1", ""},
 		{"over-limit", []string{"--cpu", "2"}, 2, "", "", "CPU request 2 exceeds the CPU limit 1; lower the request or raise the limit"},
 		{"raised-limit", []string{"--cpu", "2", "--cpu-limit", "2"}, 0, "2", "2", ""},
@@ -45,7 +45,7 @@ func TestEnvironmentResourceFlags(t *testing.T) {
 				return
 			}
 			r := fake.AppEnvironmentCreates[0].Runtime.Resources
-			if r.Requests.CPU != tc.cpu || r.Limits.CPU != tc.limit || r.Requests.Memory != "256Mi" || r.Limits.Memory != "512Mi" {
+			if r.Requests.CPU != tc.cpu || r.Limits.CPU != tc.limit || r.Requests.Memory != "64Mi" || r.Limits.Memory != "512Mi" {
 				t.Fatalf("resources=%+v", r)
 			}
 		})
@@ -247,8 +247,8 @@ func TestEnvironmentEffectiveResourcesOnHTTPWire(t *testing.T) {
 		want               [4]string
 		code, gets, writes int
 	}{
-		{"create-request", false, false, []string{"--cpu", "500m"}, [4]string{"500m", "256Mi", "1", "512Mi"}, 0, 0, 1},
-		{"create-request-and-limit", false, false, []string{"--cpu", "2", "--cpu-limit", "2"}, [4]string{"2", "256Mi", "2", "512Mi"}, 0, 0, 1},
+		{"create-request", false, false, []string{"--cpu", "500m"}, [4]string{"500m", "64Mi", "1", "512Mi"}, 0, 0, 1},
+		{"create-request-and-limit", false, false, []string{"--cpu", "2", "--cpu-limit", "2"}, [4]string{"2", "64Mi", "2", "512Mi"}, 0, 0, 1},
 		{"update-limit-only", true, false, []string{"--cpu-limit", "4"}, [4]string{"500m", "256Mi", "4", "512Mi"}, 0, 1, 1},
 		{"update-memory-over-limit", true, false, []string{"--memory", "1Gi"}, [4]string{}, 2, 1, 0},
 		{"concurrent-limit-revalidated", true, true, []string{"--cpu", "1"}, [4]string{"1", "256Mi", "2", "512Mi"}, 2, 2, 1},

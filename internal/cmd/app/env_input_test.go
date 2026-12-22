@@ -150,7 +150,7 @@ func TestSecretReferencePathGrammarMatchesAPI(t *testing.T) {
 	} {
 		replicas := int32(1)
 		req := client.CreateAppEnvironmentRequest{Cluster: "europe", Runtime: &client.AppRuntime{Image: digest, Port: 8080, Replicas: &replicas, Resources: &client.AppResources{
-			Requests: client.AppQuantities{CPU: "250m", Memory: "256Mi"}, Limits: client.AppQuantities{CPU: "1", Memory: "512Mi"}}}}
+			Requests: client.AppQuantities{CPU: "50m", Memory: "64Mi"}, Limits: client.AppQuantities{CPU: "1", Memory: "512Mi"}}}}
 		req.Secrets = []client.AppSecret{{Name: "db", Path: path}}
 		err := validateEnvironment(req)
 		if (err == nil) != ok {

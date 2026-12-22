@@ -21,7 +21,7 @@ func appReleaseColumns(_ bool) Columns {
 			if r.Status.Phase != "Failed" || r.Status.Recovery == nil {
 				return "-"
 			}
-			return strings.TrimSpace(r.Status.Recovery.Phase + " " + appReleaseName(r.Status.Recovery.Release))
+			return strings.TrimSpace(r.Status.Recovery.Phase + " " + r.Status.Recovery.Release.GetName())
 		}},
 		{Name: "IMAGE", Get: func(v any) string {
 			r := rowOf[client.AppRelease](v)

@@ -152,7 +152,7 @@ func environmentRequest(current *client.AppEnvironment) client.CreateAppEnvironm
 		return client.CreateAppEnvironmentRequest{Environment: current.Environment, Cluster: current.Cluster, DeletionProtection: &p, Runtime: current.Runtime, Secrets: current.Secrets, Domains: current.Domains, Databases: current.Databases}
 	}
 	n := int32(1)
-	return client.CreateAppEnvironmentRequest{Runtime: &client.AppRuntime{Replicas: &n, Resources: &client.AppResources{Requests: client.AppQuantities{CPU: "250m", Memory: "256Mi"}, Limits: client.AppQuantities{CPU: "1", Memory: "512Mi"}}}}
+	return client.CreateAppEnvironmentRequest{Runtime: &client.AppRuntime{Replicas: &n, Resources: &client.AppResources{Requests: client.AppQuantities{CPU: "50m", Memory: "64Mi"}, Limits: client.AppQuantities{CPU: "1", Memory: "512Mi"}}}}
 }
 func (o *envOptions) build(cmd *cobra.Command, current *client.AppEnvironment, file map[string]any, name string) (client.CreateAppEnvironmentRequest, error) {
 	base, err := json.Marshal(environmentRequest(current))

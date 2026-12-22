@@ -73,14 +73,14 @@ func appEnvironmentDetailColumns(color bool) Columns {
 	add("Namespace", func(e *client.AppEnvironment) string { return valueOf(e.Status).Namespace })
 	add("Deployment", func(e *client.AppEnvironment) string {
 		d := valueOf(valueOf(e.Status).Deployment)
-		return strings.TrimSpace(appReleaseName(d.Release) + " " + d.Phase + " " + d.Reason)
+		return strings.TrimSpace(d.Release.GetName() + " " + d.Phase + " " + d.Reason)
 	})
-	add("Requested release", func(e *client.AppEnvironment) string { return appReleaseName(valueOf(e.Status).RequestedRelease) })
-	add("Active release", func(e *client.AppEnvironment) string { return appReleaseName(valueOf(e.Status).ActiveRelease) })
-	add("Last successful release", func(e *client.AppEnvironment) string { return appReleaseName(valueOf(e.Status).LastSuccessfulRelease) })
+	add("Requested release", func(e *client.AppEnvironment) string { return valueOf(e.Status).RequestedRelease.GetName() })
+	add("Active release", func(e *client.AppEnvironment) string { return valueOf(e.Status).ActiveRelease.GetName() })
+	add("Last successful release", func(e *client.AppEnvironment) string { return valueOf(e.Status).LastSuccessfulRelease.GetName() })
 	add("Recovery", func(e *client.AppEnvironment) string {
 		r := valueOf(valueOf(e.Status).Recovery)
-		return strings.TrimSpace(r.Phase + " " + appReleaseName(r.Release))
+		return strings.TrimSpace(r.Phase + " " + r.Release.GetName())
 	})
 	add("Domain records", func(e *client.AppEnvironment) string {
 		var rows []string
@@ -131,12 +131,6 @@ func appEnvironmentDetailColumns(color bool) Columns {
 	}
 	return cols
 }
-func appReleaseName(ref *client.AppReleaseReference) string {
-	if ref == nil {
-		return ""
-	}
-	return ref.Name
-}
 func appJSON(value any) string {
 	data, err := json.Marshal(value)
 	if err != nil {
@@ -154,7 +148,7 @@ func appPods(w *client.AppRuntime) string {
 	if a := w.Autoscaling; a != nil {
 		cpu := a.CPUPercent
 		if cpu == 0 {
-			cpu = 70
+			cpu = client.DefaultAppCPUPercent
 		}
 		return fmt.Sprintf("%d to %d, aiming for %d%% CPU", a.MinPods, a.MaxPods, cpu)
 	}

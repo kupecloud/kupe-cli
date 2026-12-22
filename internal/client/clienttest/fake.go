@@ -60,6 +60,8 @@ type Fake struct {
 	AppEnvironmentCreates                                                                                                   []client.CreateAppEnvironmentRequest
 	AppEnvironmentPatches                                                                                                   []client.PatchAppEnvironmentRequest
 	AppDeleteConfirms, AppEnvironmentDeleteConfirms                                                                         []string
+	// AppDeleteReviews holds the environments each reviewed app delete sent.
+	AppDeleteReviews [][]string
 
 	TenantName     string
 	TenantResponse *client.Tenant

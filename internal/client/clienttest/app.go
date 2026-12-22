@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/kupecloud/kupe-cli/internal/client"
 )
@@ -58,6 +59,21 @@ func (s *appStore[T, C, P]) DeleteConfirmed(ctx context.Context, name, confirm s
 		return &client.APIError{StatusCode: 400, Code: "confirm_mismatch", Message: "confirm must equal the name"}
 	}
 	return s.store.Delete(ctx, name)
+}
+
+// DeleteReviewed records the reviewed environments and, like kupe-api,
+// answers 412 when they are not the app's current environments.
+func (s *appStore[T, C, P]) DeleteReviewed(ctx context.Context, name, _ string, environments []string) error {
+	s.f.mu.Lock()
+	s.f.AppDeleteReviews = append(s.f.AppDeleteReviews, slices.Clone(environments))
+	current := slices.Sorted(maps.Keys(s.f.AppEnvironmentsByApp[name]))
+	s.f.mu.Unlock()
+	reviewed := slices.Clone(environments)
+	slices.Sort(reviewed)
+	if !slices.Equal(current, reviewed) {
+		return &client.APIError{StatusCode: 412, Code: "precondition_failed", Message: "the app's environments changed; read them and review the deletion again"}
+	}
+	return s.DeleteConfirmed(ctx, name, name)
 }
 
 // Apps implements the same collection contract as the HTTP app client.

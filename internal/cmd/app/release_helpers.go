@@ -41,17 +41,11 @@ func selectEnvironment(ctx context.Context, api client.Interface, args []string)
 	return "", "", cli.MisuseError("choose an environment: " + strings.Join(names, ", "))
 }
 
-func releaseName(ref *client.AppReleaseReference) string {
-	if ref == nil {
-		return ""
-	}
-	return ref.Name
-}
 func requestedRelease(env *client.AppEnvironment) string {
 	if env == nil || env.Status == nil {
 		return ""
 	}
-	return releaseName(env.Status.RequestedRelease)
+	return env.Status.RequestedRelease.GetName()
 }
 func deploymentRevision(env *client.AppEnvironment) int64 {
 	if env.DeploymentRevision == 0 {

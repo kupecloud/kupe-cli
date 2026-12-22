@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -208,5 +209,80 @@ func TestEnvironmentCommandsKeepInheritedGlobalFlags(t *testing.T) {
 	root.SetErr(f.IOStreams.ErrOut)
 	if err := root.ExecuteContext(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// environmentAddedAfterReview adds an environment to the app straight after
+// the review lists them, as a concurrent create would.
+type environmentAddedAfterReview struct {
+	*clienttest.Fake
+}
+
+func (c environmentAddedAfterReview) AppEnvironments(app string) client.AppEnvironmentAPI {
+	return addingEnvironmentAPI{c.Fake.AppEnvironments(app), c.Fake, app}
+}
+
+type addingEnvironmentAPI struct {
+	client.AppEnvironmentAPI
+	fake *clienttest.Fake
+	app  string
+}
+
+func (a addingEnvironmentAPI) List(ctx context.Context, filters ...string) ([]client.AppEnvironment, error) {
+	items, err := a.AppEnvironmentAPI.List(ctx, filters...)
+	added := seededEnv()
+	added.Environment = "staging"
+	a.fake.AppEnvironmentsByApp[a.app]["staging"] = added
+	return items, err
+}
+
+func TestAppDeleteNamesAndSendsTheReviewedEnvironments(t *testing.T) {
+	fake := clienttest.New()
+	fake.AppsByName["shop"] = &client.App{Name: "shop"}
+	production, preview := seededEnv(), seededEnv()
+	preview.Environment = "preview"
+	fake.AppEnvironmentsByApp["shop"] = map[string]*client.AppEnvironment{"production": production, "preview": preview}
+	f := factoryWith(fake)
+	f.IOStreams.PromptsEnabled = true
+	f.IOStreams.In = strings.NewReader("shop\n")
+	_, stderr, err := run(f, "delete", "shop", "--wait=false")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stderr, "Its 2 environments (preview, production) are deleted first, with their namespaces and everything in them.") {
+		t.Fatalf("stderr=%s", stderr)
+	}
+	if len(fake.AppDeleteReviews) != 1 || !slices.Equal(fake.AppDeleteReviews[0], []string{"preview", "production"}) {
+		t.Fatalf("reviews=%v", fake.AppDeleteReviews)
+	}
+}
+
+func TestAppDeleteWarningCountsEnvironments(t *testing.T) {
+	for _, tc := range []struct {
+		environments []string
+		want         string
+	}{
+		{nil, "The app has no environments. Clusters and Vault entries are kept."},
+		{[]string{"production"}, "Its environment production is deleted first, with its namespace and everything in it. Each environment's own Vault entry"},
+	} {
+		if got := appDeleteWarning(tc.environments); !strings.HasPrefix(got, tc.want) {
+			t.Fatalf("got %q, want prefix %q", got, tc.want)
+		}
+	}
+}
+
+func TestAppDeleteRefusesWhenEnvironmentsChangeAfterReview(t *testing.T) {
+	fake := clienttest.New()
+	fake.AppsByName["shop"] = &client.App{Name: "shop"}
+	fake.AppEnvironmentsByApp["shop"] = map[string]*client.AppEnvironment{"production": seededEnv()}
+	f := factoryWith(fake)
+	f.Client = func() (client.Interface, error) { return environmentAddedAfterReview{fake}, nil }
+	_, _, err := run(f, "delete", "shop", "--yes")
+	var ce *cli.Error
+	if cli.ExitCode(err) != cli.ExitConflict || err.Error() != "the app or its environments changed since the review; nothing was deleted" || !errors.As(err, &ce) || ce.Hint != "review them again: kupe app delete shop" {
+		t.Fatalf("err=%v", err)
+	}
+	if len(fake.AppDeleteReviews) != 1 || !slices.Equal(fake.AppDeleteReviews[0], []string{"production"}) || fake.AppsByName["shop"] == nil {
+		t.Fatalf("reviews=%v app=%v", fake.AppDeleteReviews, fake.AppsByName["shop"])
 	}
 }

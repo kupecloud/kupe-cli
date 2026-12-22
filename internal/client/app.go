@@ -173,6 +173,9 @@ type AppRuntime struct {
 	Autoscaling  *AppAutoscaling  `json:"autoscaling,omitempty" yaml:"autoscaling,omitempty"`
 }
 
+// DefaultAppCPUPercent is the platform's CPU target when autoscaling sets none.
+const DefaultAppCPUPercent int32 = 70
+
 // AppAutoscaling keeps the pod count between MinPods and MaxPods, aiming for
 // CPUPercent of the CPU request. A zero CPUPercent is left out so the platform
 // default applies.
@@ -303,6 +306,15 @@ type AppEnvironmentStatus struct {
 type AppReleaseReference struct {
 	Name string `json:"name" yaml:"name"`
 }
+
+// GetName returns the referenced release name, or "" for a nil reference.
+func (r *AppReleaseReference) GetName() string {
+	if r == nil {
+		return ""
+	}
+	return r.Name
+}
+
 type AppDeployment struct {
 	Release *AppReleaseReference `json:"release" yaml:"release"`
 	Phase   string               `json:"phase" yaml:"phase"`
@@ -330,7 +342,13 @@ type ConfirmedResourceAPI[T, C, P any] interface {
 	ResourceAPI[T, C, P]
 	DeleteConfirmed(ctx context.Context, name, confirm string) error
 }
-type AppAPI = ConfirmedResourceAPI[App, CreateAppRequest, PatchAppRequest]
+
+// AppAPI adds the reviewed app delete: kupe-api deletes the app only while
+// its environments are exactly the ones reviewed, and answers 412 otherwise.
+type AppAPI interface {
+	ConfirmedResourceAPI[App, CreateAppRequest, PatchAppRequest]
+	DeleteReviewed(ctx context.Context, name, etag string, environments []string) error
+}
 type AppEnvironmentAPI = ConfirmedResourceAPI[AppEnvironment, CreateAppEnvironmentRequest, PatchAppEnvironmentRequest]
 type appResource[T, C, P any] struct{ resource[T, C, P] }
 
@@ -351,5 +369,18 @@ func (r appResource[T, C, P]) DeleteConfirmed(ctx context.Context, name, confirm
 	_, err = r.c.requestWithETag(ctx, http.MethodDelete, r.path(name), etag, struct {
 		Confirm string `json:"confirm"`
 	}{confirm}, nil)
+	return err
+}
+
+// DeleteReviewed deletes the app read at etag. environments is always sent,
+// empty for an app with none, so kupe-api compares it with the current set.
+func (r appResource[T, C, P]) DeleteReviewed(ctx context.Context, name, etag string, environments []string) error {
+	if environments == nil {
+		environments = []string{}
+	}
+	_, err := r.c.requestWithETag(ctx, http.MethodDelete, r.path(name), etag, struct {
+		Confirm      string   `json:"confirm"`
+		Environments []string `json:"environments"`
+	}{name, environments}, nil)
 	return err
 }

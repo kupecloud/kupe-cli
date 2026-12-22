@@ -55,6 +55,7 @@ func clusterDetailColumns(colorEnabled bool) Columns {
 		}},
 		{Name: "High Availability", Get: func(v any) string { return haDetailDisplay(cluster(v)) }},
 		{Name: "Version Support", OmitEmpty: true, Get: func(v any) string { return versionSupportDisplay(cluster(v)) }},
+		{Name: "Automatic Upgrade", OmitEmpty: true, Get: func(v any) string { return automaticUpgradeDisplay(cluster(v)) }},
 		{Name: "Endpoint", Get: func(v any) string { return statusOf(cluster(v)).Endpoint }},
 		{Name: "CPU", Get: func(v any) string { return resourceOf(cluster(v)).CPU }},
 		{Name: "Memory", Get: func(v any) string { return resourceOf(cluster(v)).Memory }},
@@ -203,6 +204,21 @@ func versionSupportDisplay(c *client.Cluster) string {
 		return "ends " + date
 	}
 	return ""
+}
+
+// automaticUpgradeDisplay is the `cluster get` line for a scheduled minor
+// upgrade, always in UTC. Empty when none is scheduled, when it is paused, and
+// when the version or time cannot be read, so no wrong date is printed.
+func automaticUpgradeDisplay(c *client.Cluster) string {
+	up := statusOf(c).AutomaticUpgrade
+	if up == nil || up.Paused || up.To == "" {
+		return ""
+	}
+	at, err := time.Parse(time.RFC3339, up.At)
+	if err != nil {
+		return ""
+	}
+	return "to " + up.To + " on or after " + at.UTC().Format("2006-01-02 15:04") + " UTC"
 }
 
 func cluster(v any) *client.Cluster { return rowOf[client.Cluster](v) }

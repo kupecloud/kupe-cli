@@ -1,0 +1,3 @@
+NAME  HOSTNAME       CLUSTER  STATE  USED BY                                     AGE
+shop  shop.kupe.run  east     InUse  HTTPRoute web/shop, Ingress store/checkout  0s
+blog  blog.kupe.run  west     Bound  (none)                                      0s

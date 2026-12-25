@@ -198,6 +198,17 @@ func TestMisuseLeavesUnknownCommandAndGroupHelp(t *testing.T) {
 	}
 }
 
+func TestRunNameRootAliases(t *testing.T) {
+	for _, noun := range []string{"run-name", "run-names", "rn"} {
+		t.Run(noun, func(t *testing.T) {
+			stderr, err := runRoot(t, nil, noun, "claim", "shop")
+			if cli.ExitCode(err) != cli.ExitMisuse || !strings.Contains(stderr, `required flag(s) "cluster" not set`) {
+				t.Fatalf("exit = %d, stderr = %q", cli.ExitCode(err), stderr)
+			}
+		})
+	}
+}
+
 // markMisuse on shapes no shipped command has yet: flag groups, an existing
 // PreRunE or PreRun, and an Args validator that already returns a typed error.
 func TestMarkMisuseHooks(t *testing.T) {

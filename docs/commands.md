@@ -36,6 +36,12 @@ Commands in this document map one-to-one to endpoints in [kupe-api/api/swagger.j
 | `GET /api/v1/tenants/{tenant}/apikeys` | `kupe apikey list` | v1 |
 | `POST /api/v1/tenants/{tenant}/apikeys` | `kupe apikey create` | v1 |
 | `DELETE /api/v1/tenants/{tenant}/apikeys/{id}` | `kupe apikey delete` | v1 |
+| `GET /api/v1/tenants/{tenant}/run-names/{name}/availability` | `kupe run-name check` | v1 |
+| `GET /api/v1/tenants/{tenant}/run-names` | `kupe run-name list` | v1 |
+| `POST /api/v1/tenants/{tenant}/run-names` | `kupe run-name create` | v1 |
+| `GET /api/v1/tenants/{tenant}/run-names/{name}` | `kupe run-name get` | v1 |
+| `PATCH /api/v1/tenants/{tenant}/run-names/{name}` | `kupe run-name update` | v1 |
+| `DELETE /api/v1/tenants/{tenant}/run-names/{name}` | `kupe run-name delete` | v1 |
 | `GET /api/v1/tenants/{tenant}/secrets` | `kupe secret list` | v1 |
 | `POST /api/v1/tenants/{tenant}/secrets` | `kupe secret create` | v1 |
 | `GET /api/v1/tenants/{tenant}/secrets/{name}` | `kupe secret get` | v1 |
@@ -794,6 +800,55 @@ apikey/8f2a3e7c-... revoked
 ```
 
 Prompts on TTY; requires `--yes` on non-TTY.
+
+---
+
+## `kupe run-name` — Claim and manage kupe.run names
+
+Use the bare name, such as `shop` for `shop.kupe.run`. The group also
+accepts `kupe run-names` and `kupe rn`.
+
+| Command | Behaviour |
+|---------|-----------|
+| `kupe run-name check NAME` | Check availability. Use `-o json` for `name`, `available`, and `reason`. |
+| `kupe run-name create NAME --cluster C` | Claim or reclaim the name on cluster C. Alias `claim`. |
+| `kupe run-name list` | List the tenant's run names. |
+| `kupe run-name get NAME` | Show one run name. |
+| `kupe run-name update NAME --cluster C` | Move the name to cluster C. Alias `move`. |
+| `kupe run-name delete NAME` | Release the name. Alias `release`. |
+
+`check` exits 0 when the name is available and 5 when it is taken, reserved,
+or invalid. An unavailable result is reported on stderr. With `-o json`,
+stdout still contains the result. During the 30-day cooldown, the tenant
+that released a name can claim it again. An availability check can succeed
+even if the plan or target cluster prevents the claim. A name your tenant
+already holds is reported as taken. Repeating `create` on the same cluster
+succeeds.
+
+```sh
+kupe run-name check shop && kupe run-name create shop --cluster east
+kupe run-name get shop -o json
+kupe run-name update shop --cluster west
+kupe run-name delete shop --yes
+```
+
+`list` and `get` show name, hostname, cluster, state, used by, and age.
+States are `Pending`, `Bound`, `InUse`, and `Released`. Use `-o json` on
+`create`, `list`, `get`, or `update` to read the API fields.
+
+`update` reads the current ETag and sends it with the move. A mismatch
+triggers one read and retry. A second mismatch exits 5. Use `--force`
+to send the move without the ETag precondition.
+
+`delete` asks you to type `yes` on a TTY and requires `--yes` in
+non-interactive use. It also succeeds if the name is already released.
+
+API refusals display the server's message. An in-use refusal also lists the
+objects using the name. An invalid name refused by the API exits 2. A taken,
+held, in-use, released, or reserved name, a release or plan limit, and an
+unavailable cluster exit 5. Tenant suspension, tenant termination and missing
+payment setup also exit 5. A busy run-name service exits 7.
+See [Troubleshooting run names](../runbooks/run-names.md).
 
 ---
 

@@ -1,0 +1,6 @@
+Name:      shop
+Hostname:  shop.kupe.run
+Cluster:   east
+State:     InUse
+Used By:   HTTPRoute web/shop, Ingress store/checkout
+Age:       0s

@@ -1781,8 +1781,8 @@ standby is rebuilding after the upgrade (`Running`, `Ready` `False`).
 | --- | --- | --- |
 | `UpgradeRolledBack` | `1` | The upgrade stopped before it changed any data and the database runs its old major. The hint is `kupe db upgrade NAME --cancel`. |
 | `UpgradeFailed` | `1` | The upgrade failed; the platform's message says whether the database still runs its old major. The hints are `kupe database backup list NAME` and `--cancel`. |
-| `UpgradeSwitchedOff` | `7` | The platform stopped offering major upgrades after the request. It holds the database as it is, with the platform's message. The hint is `--cancel`. An older platform reports the hold only as `VersionUnsupported` `True` (reason `MajorChangeUnsupported`); the CLI treats that as the hold unless an upgrade is running (phase `Upgrading`, or Ready `False` with `UpgradeWaiting`, `PreUpgradeBackup` or `Upgrading`) or the database already runs the new major. |
-| `Degraded` for 5 minutes, any other Ready reason | `1` | Not an upgrade failure (a blocked or unhealthy database). If the upgrade had finished (`UpgradeInProgress` `False`, `UpgradeSucceeded`) the message says the database was upgraded to the target but is not healthy. `Degraded` with `UpgradeWaiting` or `PreUpgradeBackup` is progress. |
+| `UpgradeSwitchedOff` | `7` | The platform stopped offering major upgrades after the request. The platform's message is shown. The upgrade is still requested: it may start when major upgrades are switched on again, and the database goes offline then. The hint is `--cancel`, which drops the request. An older platform reports the hold only as `VersionUnsupported` `True` (reason `MajorChangeUnsupported`); the CLI treats that as the hold unless an upgrade is running (phase `Upgrading`, or Ready `False` with `UpgradeWaiting`, `PreUpgradeBackup` or `Upgrading`) or the database already runs the new major. |
+| `Degraded` for 5 minutes, any other Ready reason | `1` | Not an upgrade failure (a blocked or unhealthy database). If the upgrade had finished (`UpgradeInProgress` `False`, `UpgradeSucceeded`) the message says the database was upgraded to the target but is not healthy. Otherwise the upgrade is still requested and may start once the database recovers. `Degraded` with `UpgradeWaiting` or `PreUpgradeBackup` is progress. |
 | `spec.version` no longer the target | `1` | Another request changed or cancelled the version. |
 
 In both the platform leaves the database as it is until the version is set
@@ -1792,8 +1792,9 @@ interrupt `130`; the upgrade was requested and carries on.
 
 **Cancel.** `--cancel` (and `--version` with the running major) reads the major of `status.currentVersion` and sets the
 version to it, then prints the database without waiting. It cancels an
-upgrade that is waiting, taking its backup, rolled back, or failed, and the
-platform accepts it whether or not it currently offers upgrades. It exits `2`
+upgrade that is waiting, taking its backup, rolled back, failed, or held
+because the platform switched major upgrades off, and the platform accepts it
+whether or not it currently offers upgrades. It exits `2`
 when the database is already set to the major it runs ("nothing to cancel") or
 does not report a running version yet. The CLI decides as the platform's admission check does, from the
 `UpgradeInProgress` condition and that condition's own `observedGeneration`.

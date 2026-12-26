@@ -56,9 +56,10 @@ again. The backup taken before the upgrade is listed by
 "kupe database backup list NAME".
 
 --cancel sets the version back to the major the database runs. It cancels an
-upgrade that is waiting, taking its backup, rolled back, or failed. It
-needs no confirmation and does not wait. Once the database is offline for the
-upgrade, the platform refuses it.
+upgrade that is waiting, taking its backup, rolled back, failed, or held
+because the platform switched major upgrades off. It needs no confirmation and
+does not wait. Once the database is offline for the upgrade, the platform
+refuses it.
 
 Requesting the major the database already runs starts no upgrade: it does
 nothing, or cancels a requested upgrade, like --cancel. A major
@@ -73,7 +74,7 @@ below the one the database runs is refused.`,
 	}
 
 	cmd.Flags().StringVar(&opts.version, "version", "", "Target engine major version, one above the running one (e.g. 18); required unless --cancel")
-	cmd.Flags().BoolVar(&opts.cancel, "cancel", false, "Set the version back to the running major, cancelling an upgrade that is waiting, taking its backup, rolled back or failed")
+	cmd.Flags().BoolVar(&opts.cancel, "cancel", false, "Set the version back to the running major, cancelling an upgrade that is waiting, taking its backup, rolled back, failed or held because major upgrades are switched off")
 	cmd.Flags().BoolVarP(&opts.yes, "yes", "y", false, "Skip interactive confirmation")
 	cmd.Flags().BoolVar(&opts.wait, "wait", true, "Wait until the database runs the new major before returning")
 	cmd.Flags().DurationVar(&opts.waitTimeout, "wait-timeout", 60*time.Minute, "Give up waiting after this long")
@@ -114,7 +115,7 @@ func runUpgrade(ctx context.Context, f *cli.Factory, name string, opts *upgradeO
 	wasRequested := current.Version
 	if running != "" && opts.version < running {
 		return cli.MisuseError(fmt.Sprintf("database %q runs major %s; --version %s is lower and upgrades only go up", name, running, opts.version)).
-			WithHint(fmt.Sprintf("to cancel an upgrade that is waiting, rolled back or failed:  kupe db upgrade %s --cancel", name))
+			WithHint(fmt.Sprintf("to cancel an upgrade that is waiting, rolled back, failed or held because major upgrades are switched off:  kupe db upgrade %s --cancel", name))
 	}
 	if current.Version != opts.version {
 		// The major it already runs is a cancel of a pending upgrade, not an
@@ -244,7 +245,7 @@ func cancelRefusal(db *client.Database, name string) error {
 		return cli.MisuseError(fmt.Sprintf("nothing to cancel: the upgrade of database %q has already finished", name)).
 			WithHint(fmt.Sprintf("check it:  kupe db get %s", name))
 	}
-	return cli.MisuseError(fmt.Sprintf("nothing to cancel: database %q has no upgrade that is waiting, rolled back or failed", name)).
+	return cli.MisuseError(fmt.Sprintf("nothing to cancel: database %q has no upgrade that is waiting, rolled back, failed or held because major upgrades are switched off", name)).
 		WithHint(fmt.Sprintf("check it:  kupe db get %s", name))
 }
 
@@ -397,7 +398,7 @@ func upgradeWaitErr(err error, name, target string) error {
 				msg = "the platform does not offer major upgrades"
 			}
 			return cli.New(cli.ExitUnavailable, fmt.Sprintf("the upgrade of database %q cannot continue: %s", name, msg)).
-				WithHint(fmt.Sprintf("the platform holds the database as it is until you set the version back:  kupe db upgrade %s --cancel", name))
+				WithHint(fmt.Sprintf("the upgrade is still requested: it may start when major upgrades are switched on again, and the database goes offline then\nto drop the request:  kupe db upgrade %s --cancel", name))
 		case reasonVersionChanged:
 			return cli.New(cli.ExitGeneral, fmt.Sprintf("the version of database %q was changed to %s by another request; the upgrade to %s is no longer requested", name, msg, target)).
 				WithHint(check)
@@ -406,7 +407,7 @@ func upgradeWaitErr(err error, name, target string) error {
 				WithHint(check)
 		case reasonDegraded:
 			return cli.New(cli.ExitGeneral, fmt.Sprintf("database %q has been Degraded for %s and the upgrade has not finished%s", name, upgradeDegradedGrace, withMessage(msg))).
-				WithHint(check)
+				WithHint("the upgrade is still requested and may start once the database recovers\n" + check)
 		}
 		if ended.reason == client.ReasonUpgradeRolledBack {
 			if msg == "" {

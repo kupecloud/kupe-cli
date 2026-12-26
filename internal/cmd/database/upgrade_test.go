@@ -329,8 +329,11 @@ func TestUpgrade_WaitEndsWhenMajorsAreSwitchedOff(t *testing.T) {
 			if !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("err = %v; want Ready's message %q", err, tt.want)
 			}
-			if h := hint(err); !strings.Contains(h, "kupe db upgrade orders-db --cancel") {
-				t.Errorf("hint = %q; want the cancel command", h)
+			h := hint(err)
+			for _, want := range []string{"still requested", "may start when major upgrades are switched on again", "goes offline", "to drop the request:  kupe db upgrade orders-db --cancel"} {
+				if !strings.Contains(h, want) {
+					t.Errorf("hint = %q; want %q", h, want)
+				}
 			}
 		})
 	}
@@ -457,6 +460,9 @@ func TestUpgrade_WaitEndsOnAPersistentDegradedPhase(t *testing.T) {
 		assertExit(t, err, cli.ExitGeneral)
 		if !strings.Contains(err.Error(), "Degraded") || !strings.Contains(err.Error(), "no quota left") {
 			t.Errorf("err = %v", err)
+		}
+		if h := hint(err); !strings.Contains(h, "still requested") {
+			t.Errorf("hint = %q; want the upgrade still requested", h)
 		}
 	})
 	t.Run("not before the operator has applied the request", func(t *testing.T) {

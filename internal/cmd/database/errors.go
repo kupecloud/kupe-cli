@@ -124,13 +124,14 @@ func sourceNotFound(err error, source *client.DatabaseSource) error {
 }
 
 // translateUpdateErr adds the refusals only an update can get: a smaller
-// storage size, and any change while a major upgrade runs.
+// storage size, and a version, resources or high-availability change while a
+// major upgrade or its backup runs.
 func translateUpdateErr(err error, name string) error {
 	if client.ErrorCode(err) == client.DatabaseCodeStorageShrinkUnsupported {
 		return cli.WrapAPI(cli.ExitMisuse, "database storage can grow but never shrink", err).
 			WithHint(fmt.Sprintf("pass a --storage at least the current size, shown by:  kupe db get %s", name))
 	}
-	// A resize, an HA change or a settings change while an upgrade runs.
+	// A version, resources or HA change while an upgrade or its backup runs.
 	if client.ErrorCode(err) == client.DatabaseCodeUpgradeInProgress {
 		return translateUpgradeRefusal(err, name)
 	}

@@ -1540,7 +1540,15 @@ the command reads the source's storage first (the backup's, from
 it, and says so on stderr: `Using the source's storage, 10Gi; pass --storage
 to give the new database more.` `--cpu` and `--memory` stay required. The
 source is unchanged, and the new database counts against your plan's database
-limit like any other. The command waits for `Running` as for any create.
+limit, with one exception: a tenant holding exactly that limit can restore one
+of its databases that still exists, going one over the limit and over the
+resource pool by the new database's size. The new database must then be no
+larger than the source in CPU, memory, storage, high availability and
+connection pooler. Demo and a tenant already over its pool get no exception.
+Until one is deleted, no database or cluster can be created or made larger.
+When the tenant holds exactly its limit, the command says on stderr, before it
+starts: `This restore takes you one database over your plan. ...` The command
+waits for `Running` as for any create.
 
 `--from-backup` with `--from`, `--point-in-time` without `--from`, and a
 `--point-in-time` that is not RFC 3339 with a zone each exit `2` before any

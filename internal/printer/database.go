@@ -243,18 +243,33 @@ func databaseVersionDisplay(db *client.Database) string {
 
 // databaseUpgradeDisplay is what a major upgrade is doing, for the detail
 // view: the message of the UpgradeInProgress condition while it is True, or
-// of Ready after the platform rolled the upgrade back or it failed. Empty
-// otherwise, so the row only shows when there is something to say.
+// of the hold after the platform rolled the upgrade back, it failed, or
+// major upgrades were switched off before it started. The hold is read from
+// Ready and then from UpgradeInProgress, since a blocker such as quota
+// rewrites Ready. Empty otherwise, so the row only shows when there is
+// something to say.
 func databaseUpgradeDisplay(db *client.Database) string {
 	st := databaseStatus(db)
-	if c := st.Condition(client.ConditionUpgradeInProgress); c != nil && c.Status == "True" {
-		return upgradeText(c)
+	inProgress := st.Condition(client.ConditionUpgradeInProgress)
+	if inProgress != nil && inProgress.Status == "True" {
+		return upgradeText(inProgress)
 	}
-	if c := st.Condition("Ready"); c != nil && c.Status != "True" &&
-		(c.Reason == client.ReasonUpgradeRolledBack || c.Reason == client.ReasonUpgradeFailed) {
-		return upgradeText(c)
+	for _, c := range []*client.Condition{st.Condition("Ready"), inProgress} {
+		if c != nil && c.Status != "True" && upgradeHeld(c.Reason) {
+			return upgradeText(c)
+		}
 	}
 	return ""
+}
+
+// upgradeHeld reports whether reason is one the platform holds a database
+// under until its version is set back.
+func upgradeHeld(reason string) bool {
+	switch reason {
+	case client.ReasonUpgradeRolledBack, client.ReasonUpgradeFailed, client.ReasonUpgradeSwitchedOff:
+		return true
+	}
+	return false
 }
 
 // upgradeText is the condition's message, or its reason when it has none.

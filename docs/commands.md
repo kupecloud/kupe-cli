@@ -1808,7 +1808,8 @@ when the database has not applied the change the condition was judged for
 its data the platform answers `database_upgrade_in_progress` (exit `5`).
 
 The detail view (`kupe database get NAME`) has an `Upgrade` row while an
-upgrade is waiting, running, rolled back or failed: the platform's message.
+upgrade is waiting, running, rolled back, failed or held because the platform
+switched major upgrades off: the platform's message.
 
 | API answer | Exit | Hint |
 | --- | --- | --- |

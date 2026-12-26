@@ -51,7 +51,7 @@ first with "kupe database backup list".
 
 Deletion is asynchronous: the API answers 202 and "kupe tenant get" reports
 Phase Terminating until the tenant is gone (then exits 4). A tenant that was
-ever billed is held for its final invoice, which can take up to 24 hours.
+ever billed is held for its final invoice, which can take up to 72 hours.
 Pass --wait to block until it disappears.`,
 		Example: `  kupe tenant delete --confirm acme
   kupe tenant delete --confirm acme --cascade
@@ -317,7 +317,7 @@ func waitForGone(ctx context.Context, streams *cli.IOStreams, api client.Interfa
 // mapWaitErr mirrors cluster's wait mapping: timeout → exit 8, Ctrl-C →
 // 130 with a reminder that deletion continues server-side.
 func mapWaitErr(err error, name string) error {
-	hint := "check status:  kupe tenant get   (exits 4 once the tenant is gone; a billed tenant can take up to 24h for its final invoice)"
+	hint := "check status:  kupe tenant get   (exits 4 once the tenant is gone; a billed tenant can take up to 72h for its final invoice)"
 	switch {
 	case errors.Is(err, ux.ErrWaitTimeout):
 		return cli.TimeoutError(fmt.Sprintf("timed out waiting for tenant %q to be deleted", name)).WithHint(hint)

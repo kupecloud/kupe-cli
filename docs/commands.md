@@ -2625,8 +2625,9 @@ and the delete goes ahead.
 The warning block goes to stderr; `tenant/<name> terminating` is the only
 stdout line. Deletion is asynchronous — the API answers `202` and
 `kupe tenant get` shows `Phase: Terminating` until the tenant is gone (then
-exits `4`). A tenant that was ever billed is held for its final invoice, up to
-24 hours, so `--wait` is usually only useful with a generous `--wait-timeout`.
+exits `4`). A tenant that was ever billed is held for its final invoice, which
+can take up to 72 hours, so `--wait` is usually only useful with a generous
+`--wait-timeout`.
 
 **Exit codes:** `0` accepted (with `--wait`: gone), `2` missing/mismatched
 `--confirm` (or `400` from the API), `3` API-key context or `403 owner_required`,

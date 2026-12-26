@@ -401,7 +401,7 @@ only the platform's sentence is matched on that sentence instead.
 | No payment method yet (`payment_setup_required`, 409) | `5` | add one on the console's Billing page |
 | This billing period's credit can't cover it while overage is off (`credit_exhausted`, 409) | `5` | turn on overage on the console's Billing page |
 | The spend cap can't cover it (`spend_cap_reached`, 409) | `5` | raise the spend cap on the console's Billing page |
-| The plan's count limit (`plan_limit_reached`, 400) | `5` | delete one or upgrade the plan |
+| The plan's count limit (`plan_limit_reached`, 400) | `5` | for a cluster, delete one or upgrade the plan. For a database: "Deleting a database also deletes its automatic backups. If you are restoring, read the restore guide before you delete anything." |
 | kupe-api temporarily unavailable (503, including "the tenant's database limit is still being set up") | `7` | retry in a few seconds |
 
 The tenant and credit refusals cover growing an existing cluster or database

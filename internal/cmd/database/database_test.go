@@ -2043,7 +2043,7 @@ func TestCreate_RestoreRefusals(t *testing.T) {
 			cli.ExitUnavailable, "manual backups can still be listed and deleted"},
 		{"plan limit", []string{"--from", "orders-db"},
 			&client.APIError{StatusCode: 400, Code: client.CodePlanLimitReached, Message: "maximum database limit reached: your plan allows 1 database(s)"},
-			cli.ExitConflict, "upgrade your plan"},
+			cli.ExitConflict, "Deleting a database also deletes its automatic backups. If you are restoring, read the restore guide before you delete anything."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

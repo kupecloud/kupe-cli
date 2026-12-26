@@ -113,7 +113,7 @@ func TestTranslators_ShowTheAPIMessageOnce(t *testing.T) {
 		{"plan limit on create", translate, 400, client.CodePlanLimitReached,
 			"maximum database limit reached: your plan allows 1 database(s)",
 			"maximum database limit reached: your plan allows 1 database(s) (request-id: req-1)",
-			`delete a database ("kupe database delete <name>") or upgrade your plan`, cli.ExitConflict},
+			"Deleting a database also deletes its automatic backups. If you are restoring, read the restore guide before you delete anything.", cli.ExitConflict},
 		{"backups not offered on create", create, 400, client.DatabaseCodeBackupsUnavailable, backupsMessage,
 			backupsMessage + " (request-id: req-1)", backupsHint, cli.ExitUnavailable},
 		{"backups not offered on update", update, 400, client.DatabaseCodeBackupsUnavailable, backupsMessage,

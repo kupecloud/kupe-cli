@@ -72,7 +72,7 @@ curl -fsSL https://get.kupe.cloud | sh -s -- --install-dir /usr/local/bin
 
 ## Code signing status
 
-> While the wider Kupe Cloud platform is still phasing through alpha, the
+> While the wider Kupe Cloud platform is in beta, the
 > `kupe` binary is not yet Apple-notarized or Authenticode-signed. We strip
 > the relevant OS attributes automatically on the install paths that can do
 > so (install script, Homebrew cask) — full signing will land alongside the

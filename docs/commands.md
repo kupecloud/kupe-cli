@@ -1616,8 +1616,9 @@ while databases are switched off; the existing cleanup commands still work.
 Change per-instance resources, high availability, deletion protection, the
 connection pooler or backup settings. The major version is not changed here; use
 `kupe database upgrade`.
-While a major upgrade is running, a change is refused with `409
-database_upgrade_in_progress` (exit `5`, hint `kupe db get NAME`). Only the
+While a major upgrade is running, a `--cpu`, `--memory`, `--storage` or
+`--high-availability` change is refused with `409 database_upgrade_in_progress`
+(exit `5`, hint `kupe db get NAME`). Only the
 flags you pass are sent (JSON merge-patch with `If-Match`; a `412` is
 retried once, then exits `5`).
 

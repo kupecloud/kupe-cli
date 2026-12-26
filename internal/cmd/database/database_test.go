@@ -2073,27 +2073,41 @@ func TestCreate_RestoreWaitsForRunning(t *testing.T) {
 }
 
 func TestCreate_RestoreSaysWhenItGoesOverThePlanLimit(t *testing.T) {
+	fromDB := []string{"--from", "orders-db"}
+	fromBackup := []string{"--from-backup", "b1"}
 	for name, tt := range map[string]struct {
-		plan  string
-		limit int64
-		want  bool
+		args    []string
+		plan    string
+		limit   int64
+		deleted bool // the backup's database is gone
+		want    bool
 	}{
-		"at the limit":    {"starter", 1, true},
-		"below the limit": {"pro", 5, false},
-		"demo":            {"demo", 1, false},
+		"at the limit":                        {args: fromDB, plan: "starter", limit: 1, want: true},
+		"below the limit":                     {args: fromDB, plan: "pro", limit: 5},
+		"demo":                                {args: fromDB, plan: "demo", limit: 1},
+		"a backup at the limit":               {args: fromBackup, plan: "starter", limit: 1, want: true},
+		"a backup of a deleted database":      {args: fromBackup, plan: "starter", limit: 1, deleted: true},
+		"a backup of a database, with a size": {args: append([]string{"--storage", "40Gi"}, fromBackup...), plan: "starter", limit: 1, want: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := clienttest.New()
 			fake.DatabasesByName["orders-db"] = running("orders-db")
+			b := completedBackup("b1", "orders-db")
+			b.Status.DatabaseDeleted = tt.deleted
+			fake.Backups["b1"] = b
 			fake.TenantResponse = &client.Tenant{Name: "acme", Plan: tt.plan}
 			fake.Plans = map[string]*client.Plan{tt.plan: {Name: tt.plan, MaxDatabases: &tt.limit}}
 			f := factoryWith(t, fake)
-			_, stderr, err := run(f, newCreateCmd(f), "orders-copy", "--from", "orders-db", "--cpu", "500m", "--memory", "1Gi", "--wait=false")
+			args := append([]string{"orders-copy", "--cpu", "500m", "--memory", "1Gi", "--wait=false"}, tt.args...)
+			_, stderr, err := run(f, newCreateCmd(f), args...)
 			if err != nil {
 				t.Fatalf("create: %v", err)
 			}
 			if got := strings.Contains(stderr, restoreOverLimitNote); got != tt.want {
 				t.Errorf("note shown = %v, want %v (stderr %q)", got, tt.want, stderr)
+			}
+			if tt.want && strings.Contains(stderr, "to give the new database more") {
+				t.Errorf("stderr suggests a larger copy, which would be refused: %q", stderr)
 			}
 		})
 	}

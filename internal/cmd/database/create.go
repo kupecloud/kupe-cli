@@ -151,15 +151,21 @@ With --pooler the wait also checks that the pooler is ready.`,
 			if err != nil {
 				return err
 			}
+			overLimit := source != nil && restoreGoesOverLimit(cmd.Context(), api, source)
 			if source != nil && opts.storage == "" {
 				if opts.storage, err = sourceStorage(cmd.Context(), api, source); err != nil {
 					return err
 				}
 				// Stderr so -o json/yaml output stays clean.
-				fmt.Fprintf(f.IOStreams.ErrOut, "Using the source's storage, %s; pass --storage to give the new database more.\n", opts.storage)
+				more := "; pass --storage to give the new database more"
+				if overLimit {
+					// Over the limit the new database may not be larger.
+					more = ""
+				}
+				fmt.Fprintf(f.IOStreams.ErrOut, "Using the source's storage, %s%s.\n", opts.storage, more)
 			}
 
-			if source != nil && restoreGoesOverLimit(cmd.Context(), api) {
+			if overLimit {
 				fmt.Fprintf(f.IOStreams.ErrOut, "%s\n\n", restoreOverLimitNote)
 			}
 
@@ -335,15 +341,16 @@ func sourceStorage(ctx context.Context, api client.Interface, source *client.Dat
 
 // restoreOverLimitNote tells the tenant, before the restore starts, what
 // going one over the plan's database limit means.
-const restoreOverLimitNote = "This restore takes you one database over your plan. You pay for both until you delete one, " +
-	"and until then you can't create or grow clusters or databases. Once you have checked the restored data, " +
-	"delete the original. That also deletes its automatic backups."
+const restoreOverLimitNote = "This restore takes you one database over your plan. Both count towards your usage " +
+	"until you delete one, and until then you can't create or grow clusters or databases. When you no longer " +
+	"need both, delete one. Deleting a database also deletes its automatic backups."
 
-// restoreGoesOverLimit reports whether the tenant holds exactly its plan's
-// database limit, so that a restore takes it one over (Demo gets no such
-// restore). It only informs: admission decides, so a read that fails says
-// nothing.
-func restoreGoesOverLimit(ctx context.Context, api client.Interface) bool {
+// restoreGoesOverLimit reports whether the restore from source takes the
+// tenant one over its plan's database limit: the tenant holds exactly that
+// limit, is not on Demo, and the database restored (or the one the backup
+// was taken of) still exists. It only informs: admission decides, so a read
+// that fails says nothing.
+func restoreGoesOverLimit(ctx context.Context, api client.Interface, source *client.DatabaseSource) bool {
 	tenant, _, err := api.GetTenant(ctx)
 	if err != nil || tenant == nil || tenant.Plan == "demo" {
 		return false
@@ -353,7 +360,15 @@ func restoreGoesOverLimit(ctx context.Context, api client.Interface) bool {
 		return false
 	}
 	databases, err := api.Databases().List(ctx)
-	return err == nil && int64(len(databases)) == *plan.MaxDatabases
+	if err != nil || int64(len(databases)) != *plan.MaxDatabases {
+		return false
+	}
+	if source.Backup != "" {
+		b, err := api.GetBackup(ctx, source.Backup)
+		return err == nil && b.Status != nil && !b.Status.DatabaseDeleted
+	}
+	db, _, err := api.Databases().Get(ctx, source.Database)
+	return err == nil && (db.Status == nil || db.Status.Phase != client.PhaseTerminating)
 }
 
 // maxQuantityLength is the longest CPU, memory or storage value the

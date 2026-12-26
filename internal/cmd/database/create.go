@@ -158,6 +158,10 @@ With --pooler the wait also checks that the pooler is ready.`,
 				fmt.Fprintf(f.IOStreams.ErrOut, "Using the source's storage, %s; pass --storage to give the new database more.\n", opts.storage)
 			}
 
+			if source != nil && restoreGoesOverLimit(cmd.Context(), api) {
+				fmt.Fprintf(f.IOStreams.ErrOut, "%s\n\n", restoreOverLimitNote)
+			}
+
 			req := client.CreateDatabaseRequest{Tags: tags,
 				Name:             name,
 				Engine:           opts.engine,
@@ -326,6 +330,29 @@ func sourceStorage(ctx context.Context, api client.Interface, source *client.Dat
 			WithHint("pass --storage")
 	}
 	return db.Resources.Storage, nil
+}
+
+// restoreOverLimitNote tells the tenant, before the restore starts, what
+// going one over the plan's database limit means.
+const restoreOverLimitNote = "This restore takes you one database over your plan. You pay for both until you delete one, " +
+	"and until then you can't create or grow clusters or databases. Once you have checked the restored data, " +
+	"delete the original. That also deletes its automatic backups."
+
+// restoreGoesOverLimit reports whether the tenant holds exactly its plan's
+// database limit, so that a restore takes it one over (Demo gets no such
+// restore). It only informs: admission decides, so a read that fails says
+// nothing.
+func restoreGoesOverLimit(ctx context.Context, api client.Interface) bool {
+	tenant, _, err := api.GetTenant(ctx)
+	if err != nil || tenant == nil || tenant.Plan == "demo" {
+		return false
+	}
+	plan, err := api.GetPlan(ctx, tenant.Plan)
+	if err != nil || plan.MaxDatabases == nil || *plan.MaxDatabases == 0 {
+		return false
+	}
+	databases, err := api.Databases().List(ctx)
+	return err == nil && int64(len(databases)) == *plan.MaxDatabases
 }
 
 // maxQuantityLength is the longest CPU, memory or storage value the

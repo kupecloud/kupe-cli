@@ -1569,8 +1569,9 @@ resource pool by the new database's size. The new database must then be no
 larger than the source in CPU, memory, storage, high availability and
 connection pooler. Demo and a tenant already over its pool get no exception.
 Until one is deleted, no database or cluster can be created or made larger.
-When the tenant holds exactly its limit, the command says on stderr, before it
-starts: `This restore takes you one database over your plan. ...` The command
+When the restore takes the tenant one over its limit, the command says so on
+stderr before it starts: `This restore takes you one database over your
+plan. ...` The command
 waits for `Running` as for any create.
 
 `--from-backup` with `--from`, `--point-in-time` without `--from`, and a

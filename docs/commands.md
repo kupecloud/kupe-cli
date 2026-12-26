@@ -2557,9 +2557,10 @@ With `-o json` or `-o yaml`, the tenant object is emitted including the nested
 `status.currentUsage.compute` and `status.currentUsage.observability` usage
 quantities — use `jq .status.currentUsage` to extract just the usage — and the
 `overage` switches (`clusters`, `databases`, `registry`, `logs`, `metrics`):
-which services may run past the plan's credit, up to the spend cap. `registry`
-covers registry storage above the plan's included storage. The spend cap is an amount
-and is not shown; overage is changed on the console's Billing page. No output
+which services may grow past what the plan covers, until the spend cap is
+reached. The cap refuses new resources and growth; it is not a limit on the
+bill. `registry` covers pushes past the plan's included storage. The spend cap
+is an amount and is not shown; overage is changed on the console's Billing page. No output
 format shows an amount.
 
 Backed by `GET /api/v1/tenants/{tenant}`. Exits `4` if the tenant (i.e. the

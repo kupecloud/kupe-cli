@@ -1450,9 +1450,13 @@ reports none, which reads as `off`. Whether the pooler is serving is the
 one completes), `Restore Window` the oldest and newest points the database can
 be restored to, and `Backup Size` the storage every full backup and the WAL
 kept take up, manual backups included, in binary units (empty until measured).
-The restore window starts about an hour after the oldest usable full backup,
-ends just before the last committed transaction, and starts again after a
-failover or a major upgrade. The row is empty while there is no window.
+The restore window starts about an hour after the oldest usable full backup.
+It ends just before a recent commit, which can be 15 minutes or more behind
+the latest one. A database with no commits after the window would start has no
+window. After a major version upgrade, and on a high-availability database
+whenever the standby takes over, the window starts again from the next full
+backup, and earlier points can't be restored. The row is empty while there is
+no window.
 
 `Version Support` is the end-of-support state and date of the database's
 major version; support ends at 00:00 UTC on that date. It reads `supported
@@ -1543,11 +1547,14 @@ starting it empty: it holds the data as it was when the backup completed. The
 database the backup was taken of may have been deleted. `--from DATABASE`
 restores it from another database at its latest point, or with
 `--point-in-time` at a moment inside its restore window (the `Restore Window`
-row of `kupe database get`). The window starts about an hour after the oldest
-usable full backup, ends just before the last committed transaction, and
-starts again after a failover or a major upgrade. The request
-sends `source` (`backup`, or `database` and `pointInTime`) and no `version`
-unless `--version` is given.
+row of `kupe database get`). The restore window starts about an hour after the
+oldest usable full backup. It ends just before a recent commit, which can be
+15 minutes or more behind the latest one. A database with no commits after the
+window would start has no window. After a major version upgrade, and on a
+high-availability database whenever the standby takes over, the window starts
+again from the next full backup, and earlier points can't be restored. The
+request sends `source` (`backup`, or `database` and `pointInTime`) and no
+`version` unless `--version` is given.
 
 The new database runs the source's major version: leave out `--version`, or
 give that one. Its storage must be at least the source's. Without `--storage`,

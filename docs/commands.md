@@ -1434,7 +1434,7 @@ Deletion Protection:  on
 Pooler:               on: transaction, 1 instance
 Backups:              14 days, DailyThenWeekly
 Last Backup:          2026-10-12T02:14:07Z (8h ago)
-Restore Window:
+Restore Window:       2026-10-09T11:05:12Z to 2026-10-12T10:13:47Z
 Backup Size:          3.2 GiB
 Created:              2026-10-09T10:00:00Z (3d ago)
 ```
@@ -1448,9 +1448,11 @@ reports none, which reads as `off`. Whether the pooler is serving is the
 `defaults` while the database keeps the platform defaults (7 days, `Daily`).
 `Last Backup` is when the newest full backup finished (`never` until the first
 one completes), `Restore Window` the oldest and newest points the database can
-be restored to (empty until restore windows are available), and `Backup Size`
-the storage every full backup and the WAL kept take up, manual backups
-included, in binary units (empty until measured).
+be restored to, and `Backup Size` the storage every full backup and the WAL
+kept take up, manual backups included, in binary units (empty until measured).
+The restore window starts about an hour after the oldest usable full backup,
+ends just before the last committed transaction, and starts again after a
+failover or a major upgrade. The row is empty while there is no window.
 
 `Version Support` is the end-of-support state and date of the database's
 major version; support ends at 00:00 UTC on that date. It reads `supported
@@ -1539,9 +1541,11 @@ kupe db create orders-db --cpu 500m --memory 1Gi --storage 10Gi --pooler --pool-
 [`kupe database backup`](#kupe-database-backup--manual-backups)) instead of
 starting it empty: it holds the data as it was when the backup completed. The
 database the backup was taken of may have been deleted. `--from DATABASE`
-restores it from another database at its latest point. Restoring to a point
-in time (`--point-in-time`, a moment inside the database's restore window, the
-`Restore Window` row of `kupe database get`) is not available yet. The request
+restores it from another database at its latest point, or with
+`--point-in-time` at a moment inside its restore window (the `Restore Window`
+row of `kupe database get`). The window starts about an hour after the oldest
+usable full backup, ends just before the last committed transaction, and
+starts again after a failover or a major upgrade. The request
 sends `source` (`backup`, or `database` and `pointInTime`) and no `version`
 unless `--version` is given.
 
@@ -1797,8 +1801,8 @@ standby is rebuilding after the upgrade (`Running`, `Ready` `False`).
 | `Degraded` for 5 minutes, any other Ready reason | `1` | Not an upgrade failure (a blocked or unhealthy database). If the upgrade had finished (`UpgradeInProgress` `False`, `UpgradeSucceeded`) the message says the database was upgraded to the target but is not healthy. Otherwise the upgrade is still requested and may start once the database recovers. `Degraded` with `UpgradeWaiting` or `PreUpgradeBackup` is progress. |
 | `spec.version` no longer the target | `1` | Another request changed or cancelled the version. |
 
-In both the platform leaves the database as it is until the version is set
-back with `--cancel`; run the upgrade again after that. A database that starts
+After a rollback or a failure, the platform leaves the database as it is until
+the version is set back with `--cancel`; run the upgrade again after that. A database that starts
 being deleted ends the wait with exit `1`. A timeout exits `8` and an
 interrupt `130`; the upgrade was requested and carries on.
 

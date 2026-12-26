@@ -83,7 +83,7 @@ func translateRestoreErr(err error, source *client.DatabaseSource) error {
 		case source.Backup != "":
 			hint = "a backup can be restored once it is Completed\n" + check
 		case source.PointInTime != "":
-			hint = "restoring to a point in time needs a restore window, which is not available yet; leave out --point-in-time to restore the latest point once a backup has completed\n" + check
+			hint = "restoring to a point in time needs a restore window, and this database has none right now; one starts about an hour after a full backup and ends just before the last committed transaction. Leave out --point-in-time to restore the latest point once a backup has completed\n" + check
 		default:
 			hint = "restoring to the latest point needs a usable backup, which can take a few minutes after the first backup finishes; try again shortly\n" + check
 		}

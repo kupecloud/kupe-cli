@@ -2028,7 +2028,7 @@ func TestCreate_RestoreRefusals(t *testing.T) {
 			cli.ExitConflict, "restoring to the latest point needs a usable backup, which can take a few minutes after the first backup finishes; try again shortly\ncheck it:  kupe database get orders-db"},
 		{"point in time without a restore window", []string{"--from", "orders-db", "--point-in-time", "2026-10-30T09:00:00Z"},
 			&client.APIError{StatusCode: 409, Code: client.RestoreCodeSourceNotReady, Message: `database "orders-db" has no restore window yet`},
-			cli.ExitConflict, "needs a restore window, which is not available yet; leave out --point-in-time"},
+			cli.ExitConflict, "one starts about an hour after a full backup and ends just before the last committed transaction. Leave out --point-in-time"},
 		{"point outside the window", []string{"--from", "orders-db", "--point-in-time", "2020-01-01T00:00:00Z"},
 			&client.APIError{StatusCode: 400, Code: client.RestoreCodePointOutsideWindow, Field: "spec.source.pointInTime", Message: "pointInTime is outside the restore window"},
 			cli.ExitMisuse, "Restore Window"},

@@ -76,7 +76,13 @@ minutes after the first backup finishes.
 The new database runs the source's major version: leave out --version, or
 give that one. Its storage must be at least the source's; --storage defaults
 to the source's. The source is unchanged, and the new database counts against
-your plan's database limit like any other.
+your plan's database limit, with one exception: holding exactly that limit,
+you can restore one of your databases that still exists, going one over the
+limit and over the resource pool by the new database's size. The new database
+must then be no larger than the source in CPU, memory, storage, high
+availability and connection pooler. Demo and a tenant already over its pool
+get no exception. Until you delete one, no database or cluster can be created
+or made larger.
 
 --logical-database adds a PostgreSQL database after the first; repeat it for
 more. --schema [DATABASE.]SCHEMA adds a schema, to the first database when

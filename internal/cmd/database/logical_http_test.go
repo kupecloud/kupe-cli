@@ -161,6 +161,12 @@ func TestCreate_RestoreHTTPPreservesSourceAndListPresence(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%v", source, explicit), func(t *testing.T) {
 				calls := 0
 				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					// The plan check before a restore reads the tenant, never
+					// the source.
+					if r.Method == "GET" && r.URL.Path == "/api/v1/tenants/acme" {
+						w.WriteHeader(404)
+						return
+					}
 					calls++
 					if r.Method != "POST" {
 						t.Errorf("unexpected source read: %s", r.Method)

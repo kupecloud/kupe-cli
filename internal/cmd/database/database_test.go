@@ -2072,6 +2072,33 @@ func TestCreate_RestoreWaitsForRunning(t *testing.T) {
 	}
 }
 
+func TestCreate_RestoreSaysWhenItGoesOverThePlanLimit(t *testing.T) {
+	for name, tt := range map[string]struct {
+		plan  string
+		limit int64
+		want  bool
+	}{
+		"at the limit":    {"starter", 1, true},
+		"below the limit": {"pro", 5, false},
+		"demo":            {"demo", 1, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := clienttest.New()
+			fake.DatabasesByName["orders-db"] = running("orders-db")
+			fake.TenantResponse = &client.Tenant{Name: "acme", Plan: tt.plan}
+			fake.Plans = map[string]*client.Plan{tt.plan: {Name: tt.plan, MaxDatabases: &tt.limit}}
+			f := factoryWith(t, fake)
+			_, stderr, err := run(f, newCreateCmd(f), "orders-copy", "--from", "orders-db", "--cpu", "500m", "--memory", "1Gi", "--wait=false")
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			if got := strings.Contains(stderr, restoreOverLimitNote); got != tt.want {
+				t.Errorf("note shown = %v, want %v (stderr %q)", got, tt.want, stderr)
+			}
+		})
+	}
+}
+
 // pooled gives db a pooler, serving when ready.
 func pooled(db *client.Database, ready bool) *client.Database {
 	on := true

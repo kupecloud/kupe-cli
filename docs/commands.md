@@ -36,6 +36,12 @@ Commands in this document map one-to-one to endpoints in [kupe-api/api/swagger.j
 | `GET /api/v1/tenants/{tenant}/apikeys` | `kupe apikey list` | v1 |
 | `POST /api/v1/tenants/{tenant}/apikeys` | `kupe apikey create` | v1 |
 | `DELETE /api/v1/tenants/{tenant}/apikeys/{id}` | `kupe apikey delete` | v1 |
+| `GET /api/v1/tenants/{tenant}/run-names/{name}/availability` | `kupe run-name check` | v1 |
+| `GET /api/v1/tenants/{tenant}/run-names` | `kupe run-name list` | v1 |
+| `POST /api/v1/tenants/{tenant}/run-names` | `kupe run-name create` | v1 |
+| `GET /api/v1/tenants/{tenant}/run-names/{name}` | `kupe run-name get` | v1 |
+| `PATCH /api/v1/tenants/{tenant}/run-names/{name}` | `kupe run-name update` | v1 |
+| `DELETE /api/v1/tenants/{tenant}/run-names/{name}` | `kupe run-name delete` | v1 |
 | `GET /api/v1/tenants/{tenant}/secrets` | `kupe secret list` | v1 |
 | `POST /api/v1/tenants/{tenant}/secrets` | `kupe secret create` | v1 |
 | `GET /api/v1/tenants/{tenant}/secrets/{name}` | `kupe secret get` | v1 |
@@ -63,7 +69,7 @@ Commands in this document map one-to-one to endpoints in [kupe-api/api/swagger.j
 | `GET /api/v1/tenants/{tenant}/databases` | `kupe database list` | v1 |
 | `POST /api/v1/tenants/{tenant}/databases` | `kupe database create` | v1 |
 | `GET /api/v1/tenants/{tenant}/databases/{name}` | `kupe database get` (also `kupe database wait`) | v1 |
-| `PATCH /api/v1/tenants/{tenant}/databases/{name}` | `kupe database update` | v1 |
+| `PATCH /api/v1/tenants/{tenant}/databases/{name}` | `kupe database update`, `kupe database upgrade` (the version only) | v1 |
 | `DELETE /api/v1/tenants/{tenant}/databases/{name}` | `kupe database delete` | v1 |
 | `POST /api/v1/tenants/{tenant}/databases/{name}/rotate-credentials` | `kupe database rotate-credentials` | v1 |
 | `GET /api/v1/tenants/{tenant}/databases/{name}/bindings` | `kupe database binding list` | v1 |
@@ -395,7 +401,7 @@ only the platform's sentence is matched on that sentence instead.
 | No payment method yet (`payment_setup_required`, 409) | `5` | add one on the console's Billing page |
 | This billing period's credit can't cover it while overage is off (`credit_exhausted`, 409) | `5` | turn on overage on the console's Billing page |
 | The spend cap can't cover it (`spend_cap_reached`, 409) | `5` | raise the spend cap on the console's Billing page |
-| The plan's count limit (`plan_limit_reached`, 400) | `5` | delete one or upgrade the plan |
+| The plan's count limit (`plan_limit_reached`, 400) | `5` | for a cluster, delete one or upgrade the plan. For a database: "Deleting a database also deletes its automatic backups. If you are restoring, read the restore guide before you delete anything." |
 | kupe-api temporarily unavailable (503, including "the tenant's database limit is still being set up") | `7` | retry in a few seconds |
 
 The tenant and credit refusals cover growing an existing cluster or database
@@ -794,6 +800,55 @@ apikey/8f2a3e7c-... revoked
 ```
 
 Prompts on TTY; requires `--yes` on non-TTY.
+
+---
+
+## `kupe run-name` — Claim and manage kupe.run names
+
+Use the bare name, such as `shop` for `shop.kupe.run`. The group also
+accepts `kupe run-names` and `kupe rn`.
+
+| Command | Behaviour |
+|---------|-----------|
+| `kupe run-name check NAME` | Check availability. Use `-o json` for `name`, `available`, and `reason`. |
+| `kupe run-name create NAME --cluster C` | Claim or reclaim the name on cluster C. Alias `claim`. |
+| `kupe run-name list` | List the tenant's run names. |
+| `kupe run-name get NAME` | Show one run name. |
+| `kupe run-name update NAME --cluster C` | Move the name to cluster C. Alias `move`. |
+| `kupe run-name delete NAME` | Release the name. Alias `release`. |
+
+`check` exits 0 when the name is available and 5 when it is taken, reserved,
+or invalid. An unavailable result is reported on stderr. With `-o json`,
+stdout still contains the result. During the 30-day cooldown, the tenant
+that released a name can claim it again. An availability check can succeed
+even if the plan or target cluster prevents the claim. A name your tenant
+already holds is reported as taken. Repeating `create` on the same cluster
+succeeds.
+
+```sh
+kupe run-name check shop && kupe run-name create shop --cluster east
+kupe run-name get shop -o json
+kupe run-name update shop --cluster west
+kupe run-name delete shop --yes
+```
+
+`list` and `get` show name, hostname, cluster, state, used by, and age.
+States are `Pending`, `Bound`, `InUse`, and `Released`. Use `-o json` on
+`create`, `list`, `get`, or `update` to read the API fields.
+
+`update` reads the current ETag and sends it with the move. A mismatch
+triggers one read and retry. A second mismatch exits 5. Use `--force`
+to send the move without the ETag precondition.
+
+`delete` asks you to type `yes` on a TTY and requires `--yes` in
+non-interactive use. It also succeeds if the name is already released.
+
+API refusals display the server's message. An in-use refusal also lists the
+objects using the name. An invalid name refused by the API exits 2. A taken,
+held, in-use, released, or reserved name, a release or plan limit, and an
+unavailable cluster exit 5. Tenant suspension, tenant termination and missing
+payment setup also exit 5. A busy run-name service exits 7.
+See [Troubleshooting run names](../runbooks/run-names.md).
 
 ---
 
@@ -1368,6 +1423,7 @@ $ kupe db get orders-db
 Name:                 orders-db
 Engine:               postgres
 Version:              18 (running 18.0)
+Version Support:      supported until 2030-11-14
 Phase:                Running
 High Availability:    off
 Instances:            1/1
@@ -1378,7 +1434,7 @@ Deletion Protection:  on
 Pooler:               on: transaction, 1 instance
 Backups:              14 days, DailyThenWeekly
 Last Backup:          2026-10-12T02:14:07Z (8h ago)
-Restore Window:
+Restore Window:       2026-10-09T11:05:12Z to 2026-10-12T10:13:47Z
 Backup Size:          3.2 GiB
 Created:              2026-10-09T10:00:00Z (3d ago)
 ```
@@ -1392,9 +1448,26 @@ reports none, which reads as `off`. Whether the pooler is serving is the
 `defaults` while the database keeps the platform defaults (7 days, `Daily`).
 `Last Backup` is when the newest full backup finished (`never` until the first
 one completes), `Restore Window` the oldest and newest points the database can
-be restored to (empty until restore windows are available), and `Backup Size`
-the storage every full backup and the WAL kept take up, manual backups
-included, in binary units (empty until measured).
+be restored to, and `Backup Size` the storage every full backup and the WAL
+kept take up, manual backups included, in binary units (empty until measured).
+The restore window starts about an hour after the oldest usable full backup.
+It ends just before a recent commit, which can be 15 minutes or more behind
+the latest one. A database with no commits after the window would start has no
+window. After a major version upgrade, and on a high-availability database
+whenever the standby takes over, the window starts again from the next full
+backup, and earlier points can't be restored. The row is empty while there is
+no window.
+
+`Version Support` is the end-of-support state and date of the database's
+major version; support ends at 00:00 UTC on that date. It reads `supported
+until DATE` as for clusters. From 180 days before the date, and from the date
+on, it shows the platform's message, which says what to do: upgrade the
+database with `kupe database upgrade` where the platform offers major upgrades;
+otherwise move the data to a new database. Without a message it reads `ends
+DATE` or `ended DATE`. The database keeps running after the date. The row is
+left out until the platform records a date. `-o json` and `-o yaml` carry
+`status.versionEndOfSupport` and the `VersionEndOfSupport` entry in
+`status.conditions`.
 
 Exits `4` if the database doesn't exist.
 
@@ -1472,11 +1545,16 @@ kupe db create orders-db --cpu 500m --memory 1Gi --storage 10Gi --pooler --pool-
 [`kupe database backup`](#kupe-database-backup--manual-backups)) instead of
 starting it empty: it holds the data as it was when the backup completed. The
 database the backup was taken of may have been deleted. `--from DATABASE`
-restores it from another database at its latest point. Restoring to a point
-in time (`--point-in-time`, a moment inside the database's restore window, the
-`Restore Window` row of `kupe database get`) is not available yet. The request
-sends `source` (`backup`, or `database` and `pointInTime`) and no `version`
-unless `--version` is given.
+restores it from another database at its latest point, or with
+`--point-in-time` at a moment inside its restore window (the `Restore Window`
+row of `kupe database get`). The restore window starts about an hour after the
+oldest usable full backup. It ends just before a recent commit, which can be
+15 minutes or more behind the latest one. A database with no commits after the
+window would start has no window. After a major version upgrade, and on a
+high-availability database whenever the standby takes over, the window starts
+again from the next full backup, and earlier points can't be restored. The
+request sends `source` (`backup`, or `database` and `pointInTime`) and no
+`version` unless `--version` is given.
 
 The new database runs the source's major version: leave out `--version`, or
 give that one. Its storage must be at least the source's. Without `--storage`,
@@ -1485,7 +1563,16 @@ the command reads the source's storage first (the backup's, from
 it, and says so on stderr: `Using the source's storage, 10Gi; pass --storage
 to give the new database more.` `--cpu` and `--memory` stay required. The
 source is unchanged, and the new database counts against your plan's database
-limit like any other. The command waits for `Running` as for any create.
+limit, with one exception: a tenant holding exactly that limit can restore one
+of its databases that still exists, going one over the limit and over the
+resource pool by the new database's size. The new database must then be no
+larger than the source in CPU, memory, storage, high availability and
+connection pooler. Demo and a tenant already over its pool get no exception.
+Until one is deleted, no database or cluster can be created or made larger.
+When the restore takes the tenant one over its limit, the command says so on
+stderr before it starts: `This restore takes you one database over your
+plan. ...` The command
+waits for `Running` as for any create.
 
 `--from-backup` with `--from`, `--point-in-time` without `--from`, and a
 `--point-in-time` that is not RFC 3339 with a zone each exit `2` before any
@@ -1559,9 +1646,12 @@ while databases are switched off; the existing cleanup commands still work.
 ### `kupe database update NAME`
 
 Change per-instance resources, high availability, deletion protection, the
-connection pooler or backup settings. The major version cannot be changed yet: kupe-api refuses every version change
-(`400 major_upgrade_unavailable`), so `kupe database upgrade` is hidden until
-major upgrades are offered. Only the flags you pass are sent (JSON merge-patch with `If-Match`; a `412` is
+connection pooler or backup settings. The major version is not changed here; use
+`kupe database upgrade`.
+While a major upgrade is running, a `--cpu`, `--memory`, `--storage` or
+`--high-availability` change is refused with `409 database_upgrade_in_progress`
+(exit `5`, hint `kupe db get NAME`). Only the
+flags you pass are sent (JSON merge-patch with `If-Match`; a `412` is
 retried once, then exits `5`).
 
 | Flag | Description |
@@ -1682,6 +1772,87 @@ Inside an added database, connect through its owner binding to grant schema and
 table privileges to its readwrite and readonly roles and set default privileges
 for future objects created by that owner. Ready confirms provisioning and
 credential delivery; it does not verify those tenant grants.
+
+### `kupe database upgrade NAME (--version MAJOR | --cancel)`
+
+Move a database to the next PostgreSQL major version in place. Upgrades go
+one major at a time. The platform takes a backup first, then stops the
+database and moves its data to the new major. The database is offline, and
+applications cannot connect to it, until the upgrade finishes.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--version MAJOR` | none | The major to move to, one above the running one (for example `18`). Required unless `--cancel`. A value that is not a two-digit major exits `2`. |
+| `--cancel` | off | Set the version back to the major the database runs. Cannot be combined with `--version`. |
+| `--yes`, `-y` | off | Skip the confirmation. Required in non-interactive mode. |
+| `--wait` | `true` | Wait until the database runs the new major. |
+| `--wait-timeout` | `60m` | Give up waiting after this long. Exits `8`; the upgrade carries on. |
+| `-o`, `--output` | `table` | `table`, `json`, `yaml` or `go-template=...`, as `kupe database get`. |
+
+Before it sends anything the command reads the database and asks
+`This takes database NAME offline while it upgrades from R to T. Type yes to
+confirm:`. Anything but `yes` exits `2` and sends nothing; without `--yes` a
+non-interactive run exits `2`. Asking for the major the database already runs
+starts no upgrade and asks nothing: it does nothing, or cancels a requested
+upgrade, like `--cancel`. A major below the running one exits `2` before any question. `--cancel` never asks.
+
+**Waiting.** The upgrade is done when the phase is `Running`, the operator has
+applied the request (`status.observedGeneration` has reached `generation`),
+the `Ready` condition is `True` and the major of `status.currentVersion` is
+the one asked for. Nothing in the status counts until the operator has applied
+the request, so a result left by an earlier attempt cannot end a new wait. The
+command prints the database, and on stderr the command that lists the backup
+the platform took first (`kupe database backup list NAME`). These are progress,
+not an end: the check that is waiting (`UpgradeWaiting`), the backup
+(`PreUpgradeBackup`), `Upgrading`, and a highly available database whose
+standby is rebuilding after the upgrade (`Running`, `Ready` `False`).
+
+**Ending without the new major.** Once the operator has applied the request:
+
+| Ready reason | Exit | Meaning |
+| --- | --- | --- |
+| `UpgradeRolledBack` | `1` | The upgrade stopped before it changed any data and the database runs its old major. The hint is `kupe db upgrade NAME --cancel`. |
+| `UpgradeFailed` | `1` | The upgrade failed; the platform's message says whether the database still runs its old major. The hints are `kupe database backup list NAME` and `--cancel`. |
+| `UpgradeSwitchedOff` | `7` | The platform stopped offering major upgrades after the request. The platform's message is shown. The upgrade is still requested: it may start when major upgrades are switched on again, and the database goes offline then. The hint is `--cancel`, which drops the request. An older platform reports the hold only as `VersionUnsupported` `True` (reason `MajorChangeUnsupported`); the CLI treats that as the hold unless an upgrade is running (phase `Upgrading`, or Ready `False` with `UpgradeWaiting`, `PreUpgradeBackup` or `Upgrading`) or the database already runs the new major. |
+| `Degraded` for 5 minutes, any other Ready reason | `1` | Not an upgrade failure (a blocked or unhealthy database). If the upgrade had finished (`UpgradeInProgress` `False`, `UpgradeSucceeded`) the message says the database was upgraded to the target but is not healthy. Otherwise the upgrade is still requested and may start once the database recovers. `Degraded` with `UpgradeWaiting` or `PreUpgradeBackup` is progress. |
+| `spec.version` no longer the target | `1` | Another request changed or cancelled the version. |
+
+After a rollback or a failure, the platform leaves the database as it is until
+the version is set back with `--cancel`; run the upgrade again after that. A database that starts
+being deleted ends the wait with exit `1`. A timeout exits `8` and an
+interrupt `130`; the upgrade was requested and carries on.
+
+**Cancel.** `--cancel` (and `--version` with the running major) reads the major of `status.currentVersion` and sets the
+version to it, then prints the database without waiting. It cancels an
+upgrade that is waiting, taking its backup, rolled back, failed, or held
+because the platform switched major upgrades off, and the platform accepts it
+whether or not it currently offers upgrades. It exits `2`
+when the database is already set to the major it runs ("nothing to cancel") or
+does not report a running version yet. The CLI decides as the platform's admission check does, from the
+`UpgradeInProgress` condition and that condition's own `observedGeneration`.
+A condition that is missing, or older than the latest change, admits the
+cancel. A current condition admits it while the upgrade waits or takes its
+backup, or after a rollback, a failure or the switched-off hold; the Ready
+reasons of those holds count too, because a blocked database (quota, cluster)
+rewrites Ready. The CLI exits `2` and sends nothing when the condition is
+current and says the upgrade already finished (`False`, `UpgradeSucceeded`,
+unless the switched-off hold applies), when it records nothing to cancel, or
+when the database has not applied the change the condition was judged for
+(try again in a moment). Once the database is offline and moving
+its data the platform answers `database_upgrade_in_progress` (exit `5`).
+
+The detail view (`kupe database get NAME`) has an `Upgrade` row while an
+upgrade is waiting, running, rolled back, failed or held because the platform
+switched major upgrades off: the platform's message.
+
+| API answer | Exit | Hint |
+| --- | --- | --- |
+| `400 major_upgrade_unavailable`: the platform does not offer major upgrades | `7` | none |
+| `409 database_upgrade_not_ready`: the database is not running and healthy, has no recent backup, has no room for another backup, or the version is more than one major up | `5` | `kupe db get NAME` |
+| `409 database_upgrade_in_progress` | `5` | `kupe db get NAME`; for `--cancel`, the hint says the upgrade can no longer be cancelled |
+
+The API's own message is shown in each case. Other exit codes are those of
+`kupe database update`.
 
 ### `kupe database delete NAME`
 
@@ -2386,9 +2557,10 @@ With `-o json` or `-o yaml`, the tenant object is emitted including the nested
 `status.currentUsage.compute` and `status.currentUsage.observability` usage
 quantities — use `jq .status.currentUsage` to extract just the usage — and the
 `overage` switches (`clusters`, `databases`, `registry`, `logs`, `metrics`):
-which services may run past the plan's credit, up to the spend cap. `registry`
-covers registry storage above the plan's included storage. The spend cap is an amount
-and is not shown; overage is changed on the console's Billing page. No output
+which services may grow past what the plan covers, until the spend cap is
+reached. The cap refuses new resources and growth; it is not a limit on the
+bill. `registry` covers pushes past the plan's included storage. The spend cap
+is an amount and is not shown; overage is changed on the console's Billing page. No output
 format shows an amount.
 
 Backed by `GET /api/v1/tenants/{tenant}`. Exits `4` if the tenant (i.e. the
@@ -2454,8 +2626,9 @@ and the delete goes ahead.
 The warning block goes to stderr; `tenant/<name> terminating` is the only
 stdout line. Deletion is asynchronous — the API answers `202` and
 `kupe tenant get` shows `Phase: Terminating` until the tenant is gone (then
-exits `4`). A tenant that was ever billed is held for its final invoice, up to
-24 hours, so `--wait` is usually only useful with a generous `--wait-timeout`.
+exits `4`). A tenant that was ever billed is held for its final invoice, which
+can take up to 72 hours, so `--wait` is usually only useful with a generous
+`--wait-timeout`.
 
 **Exit codes:** `0` accepted (with `--wait`: gone), `2` missing/mismatched
 `--confirm` (or `400` from the API), `3` API-key context or `403 owner_required`,

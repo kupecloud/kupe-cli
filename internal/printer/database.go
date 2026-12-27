@@ -126,6 +126,8 @@ func databaseDetailColumns(colorEnabled bool) Columns {
 		{Name: "Name", Get: func(v any) string { return database(v).Name }},
 		{Name: "Engine", Get: func(v any) string { return database(v).Engine }},
 		{Name: "Version", Get: func(v any) string { return databaseVersionDisplay(database(v)) }},
+		{Name: "Version Support", OmitEmpty: true, Get: func(v any) string { return databaseVersionSupport(database(v)) }},
+		{Name: "Upgrade", OmitEmpty: true, Get: func(v any) string { return databaseUpgradeDisplay(database(v)) }},
 		{Name: "Phase", Get: func(v any) string {
 			return ux.ColorPhase(databaseStatus(database(v)).Phase, colorEnabled)
 		}},
@@ -238,6 +240,59 @@ func bindingStatus(b *client.DatabaseBinding) client.DatabaseBindingStatus { ret
 func databaseVersionDisplay(db *client.Database) string {
 	st := databaseStatus(db)
 	return versionDisplay(db.Version, st.CurrentVersion, st.PreviousVersion)
+}
+
+// databaseVersionSupport is the `database get` support line for the major
+// the database runs, worded as `cluster get`'s (versionSupportText) except
+// that a notice or an ended support shows the operator's message, which
+// says to upgrade or to move the data depending on what the platform
+// offers. Empty until the platform records a date, so the row is left out.
+func databaseVersionSupport(db *client.Database) string {
+	st := databaseStatus(db)
+	reason, message := "", ""
+	if c := st.Condition(client.ConditionVersionEndOfSupport); c != nil {
+		reason, message = c.Reason, c.Message
+	}
+	return versionSupportText(st.VersionEndOfSupport, reason, message, "database", true)
+}
+
+// databaseUpgradeDisplay is what a major upgrade is doing, for the detail
+// view: the message of the UpgradeInProgress condition while it is True, or
+// of the hold after the platform rolled the upgrade back, it failed, or
+// major upgrades were switched off before it started. The hold is read from
+// Ready and then from UpgradeInProgress, since a blocker such as quota
+// rewrites Ready. Empty otherwise, so the row only shows when there is
+// something to say.
+func databaseUpgradeDisplay(db *client.Database) string {
+	st := databaseStatus(db)
+	inProgress := st.Condition(client.ConditionUpgradeInProgress)
+	if inProgress != nil && inProgress.Status == "True" {
+		return upgradeText(inProgress)
+	}
+	for _, c := range []*client.Condition{st.Condition("Ready"), inProgress} {
+		if c != nil && c.Status != "True" && upgradeHeld(c.Reason) {
+			return upgradeText(c)
+		}
+	}
+	return ""
+}
+
+// upgradeHeld reports whether reason is one the platform holds a database
+// under until its version is set back.
+func upgradeHeld(reason string) bool {
+	switch reason {
+	case client.ReasonUpgradeRolledBack, client.ReasonUpgradeFailed, client.ReasonUpgradeSwitchedOff:
+		return true
+	}
+	return false
+}
+
+// upgradeText is the condition's message, or its reason when it has none.
+func upgradeText(c *client.Condition) string {
+	if c.Message != "" {
+		return c.Message
+	}
+	return c.Reason
 }
 
 // databaseInstances renders "ready/desired", empty before the platform

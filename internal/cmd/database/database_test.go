@@ -239,6 +239,12 @@ func TestList_PhaseFilter(t *testing.T) {
 	}
 }
 
+// The operator's VersionEndOfSupport messages while major upgrades are off.
+const (
+	eosApproachingMove = "PostgreSQL 17 reaches end of support on 8 November 2029 and gets no fixes from then, security fixes included. Move your data to a database on a newer version before then; this one keeps running either way"
+	eosReachedMove     = "PostgreSQL 17 reached end of support on 8 November 2029 and gets no more fixes, security fixes included. Move your data to a database on a newer version; this one keeps running as it is"
+)
+
 func TestGet(t *testing.T) {
 	t.Run("json carries the full resource", func(t *testing.T) {
 		fake := clienttest.New()
@@ -333,6 +339,63 @@ func TestGet(t *testing.T) {
 			if !strings.Contains(out, w) {
 				t.Errorf("missing %q in:\n%s", w, out)
 			}
+		}
+	})
+	t.Run("version support follows the condition", func(t *testing.T) {
+		for _, tt := range []struct {
+			name, date, status, reason, message string
+			want                                string // "" means no Version Support row
+		}{
+			{"supported", "2030-11-14", "False", "Supported", "PostgreSQL 18 is supported until 14 November 2030", "supported until 2030-11-14"},
+			{"approaching shows the operator's message", "2029-11-08", "True", "EndOfSupportApproaching", eosApproachingMove, eosApproachingMove},
+			{"reached shows the operator's message", "2029-11-08", "True", "EndOfSupportReached", eosReachedMove, eosReachedMove},
+			{"approaching with no message", "2029-11-08", "True", "EndOfSupportApproaching", "", "ends 2029-11-08"},
+			{"reached with no message", "2029-11-08", "True", "EndOfSupportReached", "", "ended 2029-11-08"},
+			{"no date has no row", "", "Unknown", "EndOfSupportUnknown", "", ""},
+		} {
+			t.Run(tt.name, func(t *testing.T) {
+				fake := clienttest.New()
+				db := running("orders-db")
+				db.Status.VersionEndOfSupport = tt.date
+				db.Status.Conditions = append(db.Status.Conditions,
+					client.Condition{Type: client.ConditionVersionEndOfSupport, Status: tt.status, Reason: tt.reason, Message: tt.message})
+				fake.DatabasesByName["orders-db"] = db
+				f := factoryWith(t, fake)
+				out, _, err := run(f, newGetCmd(f), "orders-db")
+				if err != nil {
+					t.Fatalf("get: %v", err)
+				}
+				got, ok := detailValue(out, "Version Support")
+				if tt.want == "" {
+					if ok {
+						t.Fatalf("want no Version Support row, got %q in:\n%s", got, out)
+					}
+					return
+				}
+				if !ok || got != tt.want {
+					t.Fatalf("Version Support = %q (found %v); want %q in:\n%s", got, ok, tt.want, out)
+				}
+			})
+		}
+	})
+	t.Run("json carries versionEndOfSupport", func(t *testing.T) {
+		fake := clienttest.New()
+		db := running("orders-db")
+		db.Status.VersionEndOfSupport = "2030-11-14"
+		fake.DatabasesByName["orders-db"] = db
+		f := factoryWith(t, fake)
+		out, _, err := run(f, newGetCmd(f), "orders-db", "-o", "json")
+		if err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		var got struct {
+			Status map[string]any `json:"status"`
+		}
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Status["versionEndOfSupport"] != "2030-11-14" {
+			t.Fatalf("status.versionEndOfSupport = %v; want 2030-11-14 in:\n%s", got.Status["versionEndOfSupport"], out)
 		}
 	})
 	t.Run("missing database exits 4", func(t *testing.T) {
@@ -775,48 +838,6 @@ func TestUpdate_StorageShrinkIsMisuseWithAHint(t *testing.T) {
 	}
 	if !strings.Contains(hint(err), "kupe db get orders-db") {
 		t.Fatalf("hint = %q; want the get command", hint(err))
-	}
-}
-
-func TestUpgrade(t *testing.T) {
-	refused := &client.APIError{StatusCode: 400, Code: client.DatabaseCodeMajorUpgradeUnavailable, Message: "changing the major version is not supported yet"}
-	tests := []struct {
-		name        string
-		version     string
-		updateErr   error
-		wantExit    int
-		wantVersion string
-		wantErrText []string
-	}{
-		{"sets the new major", "19", nil, cli.ExitOK, "19", nil},
-		{"same major is a no-op", "18", nil, cli.ExitOK, "18", nil},
-		{"rejects a non-major version", "18.1", nil, cli.ExitMisuse, "18", []string{"major version"}},
-		{"a platform refusal exits 7 with the API's reason", "19", refused, cli.ExitUnavailable, "18",
-			[]string{"changing the major version is not supported yet"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			fake := clienttest.New()
-			fake.DatabasesByName["orders-db"] = running("orders-db")
-			fake.UpdateDatabaseErr = tt.updateErr
-			f := factoryWith(t, fake)
-			_, stderr, err := run(f, newUpgradeCmd(f), "orders-db", "--version", tt.version)
-			assertExit(t, err, tt.wantExit)
-			if got := fake.DatabasesByName["orders-db"].Version; got != tt.wantVersion {
-				t.Fatalf("version = %q; want %q", got, tt.wantVersion)
-			}
-			for _, w := range tt.wantErrText {
-				if !strings.Contains(err.Error(), w) {
-					t.Errorf("error %q missing %q", err, w)
-				}
-			}
-			if tt.updateErr != nil && err.Error() != tt.updateErr.Error() {
-				t.Errorf("error = %q; want the API's message alone", err)
-			}
-			if stderr != "" {
-				t.Errorf("stderr should be empty; the platform's refusal is the only notice:\n%s", stderr)
-			}
-		})
 	}
 }
 
@@ -1778,20 +1799,34 @@ func TestNewCmd_RegistersAliasAndSubcommands(t *testing.T) {
 
 // TestUpgrade_IsHidden pins that --help does not offer upgrade while the
 // platform refuses every version change, and that no help text points to it.
-func TestUpgrade_IsHidden(t *testing.T) {
+// The upgrade command is offered: it is listed under database and update's
+// help points to it. No other help may say the version cannot change at all.
+func TestUpgrade_IsListed(t *testing.T) {
 	f := factoryWith(t, clienttest.New())
 	cmd := NewCmd(f)
 	upgrade, _, err := cmd.Find([]string{"upgrade"})
-	if err != nil || upgrade == cmd || !upgrade.Hidden {
-		t.Fatalf("upgrade should be registered and hidden (found %v, err %v)", upgrade.Name(), err)
+	if err != nil || upgrade == cmd || upgrade.Name() != "upgrade" {
+		t.Fatalf("upgrade should be registered (found %v, err %v)", upgrade.Name(), err)
 	}
-	for _, c := range append([]*cobra.Command{cmd}, cmd.Commands()...) {
-		if c == upgrade {
-			continue
+	if upgrade.Hidden {
+		t.Fatal("upgrade must be listed in --help")
+	}
+	for _, text := range []string{upgrade.Short, upgrade.Long} {
+		if strings.Contains(text, "not available yet") || strings.Contains(text, "hidden") {
+			t.Errorf("upgrade help still says it is unavailable:\n%s", text)
 		}
-		if strings.Contains(c.Long, "upgrade") || strings.Contains(c.Short, "upgrade") {
-			t.Errorf("%q help mentions upgrade:\n%s", c.Name(), c.Long)
+	}
+	update, _, _ := cmd.Find([]string{"update"})
+	if !strings.Contains(update.Long, "kupe database upgrade") || strings.Contains(update.Long, "cannot be changed yet") {
+		t.Errorf("update help should point to upgrade:\n%s", update.Long)
+	}
+	for _, flag := range []string{"version", "cancel", "yes", "wait", "wait-timeout", "output"} {
+		if upgrade.Flags().Lookup(flag) == nil {
+			t.Errorf("upgrade has no --%s flag", flag)
 		}
+	}
+	if got := upgrade.Flags().Lookup("wait-timeout").DefValue; got != "1h0m0s" {
+		t.Errorf("--wait-timeout default = %s; want 1h0m0s", got)
 	}
 }
 
@@ -1993,7 +2028,7 @@ func TestCreate_RestoreRefusals(t *testing.T) {
 			cli.ExitConflict, "restoring to the latest point needs a usable backup, which can take a few minutes after the first backup finishes; try again shortly\ncheck it:  kupe database get orders-db"},
 		{"point in time without a restore window", []string{"--from", "orders-db", "--point-in-time", "2026-10-30T09:00:00Z"},
 			&client.APIError{StatusCode: 409, Code: client.RestoreCodeSourceNotReady, Message: `database "orders-db" has no restore window yet`},
-			cli.ExitConflict, "needs a restore window, which is not available yet; leave out --point-in-time"},
+			cli.ExitConflict, "and this database has none right now. A window appears once something is committed more than about an hour after a usable full backup. Leave out --point-in-time to restore the latest point, which needs a usable backup"},
 		{"point outside the window", []string{"--from", "orders-db", "--point-in-time", "2020-01-01T00:00:00Z"},
 			&client.APIError{StatusCode: 400, Code: client.RestoreCodePointOutsideWindow, Field: "spec.source.pointInTime", Message: "pointInTime is outside the restore window"},
 			cli.ExitMisuse, "Restore Window"},
@@ -2008,7 +2043,7 @@ func TestCreate_RestoreRefusals(t *testing.T) {
 			cli.ExitUnavailable, "manual backups can still be listed and deleted"},
 		{"plan limit", []string{"--from", "orders-db"},
 			&client.APIError{StatusCode: 400, Code: client.CodePlanLimitReached, Message: "maximum database limit reached: your plan allows 1 database(s)"},
-			cli.ExitConflict, "upgrade your plan"},
+			cli.ExitConflict, "Deleting a database also deletes its automatic backups. If you are restoring, read the restore guide before you delete anything."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2069,6 +2104,47 @@ func TestCreate_RestoreWaitsForRunning(t *testing.T) {
 	}
 	if v, _ := detailValue(out, "Phase"); v != "Running" {
 		t.Fatalf("final render should be the Running database:\n%s", out)
+	}
+}
+
+func TestCreate_RestoreSaysWhenItGoesOverThePlanLimit(t *testing.T) {
+	fromDB := []string{"--from", "orders-db"}
+	fromBackup := []string{"--from-backup", "b1"}
+	for name, tt := range map[string]struct {
+		args    []string
+		plan    string
+		limit   int64
+		deleted bool // the backup's database is gone
+		want    bool
+	}{
+		"at the limit":                        {args: fromDB, plan: "starter", limit: 1, want: true},
+		"below the limit":                     {args: fromDB, plan: "pro", limit: 5},
+		"demo":                                {args: fromDB, plan: "demo", limit: 1},
+		"a backup at the limit":               {args: fromBackup, plan: "starter", limit: 1, want: true},
+		"a backup of a deleted database":      {args: fromBackup, plan: "starter", limit: 1, deleted: true},
+		"a backup of a database, with a size": {args: append([]string{"--storage", "40Gi"}, fromBackup...), plan: "starter", limit: 1, want: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := clienttest.New()
+			fake.DatabasesByName["orders-db"] = running("orders-db")
+			b := completedBackup("b1", "orders-db")
+			b.Status.DatabaseDeleted = tt.deleted
+			fake.Backups["b1"] = b
+			fake.TenantResponse = &client.Tenant{Name: "acme", Plan: tt.plan}
+			fake.Plans = map[string]*client.Plan{tt.plan: {Name: tt.plan, MaxDatabases: &tt.limit}}
+			f := factoryWith(t, fake)
+			args := append([]string{"orders-copy", "--cpu", "500m", "--memory", "1Gi", "--wait=false"}, tt.args...)
+			_, stderr, err := run(f, newCreateCmd(f), args...)
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			if got := strings.Contains(stderr, restoreOverLimitNote); got != tt.want {
+				t.Errorf("note shown = %v, want %v (stderr %q)", got, tt.want, stderr)
+			}
+			if tt.want && strings.Contains(stderr, "to give the new database more") {
+				t.Errorf("stderr suggests a larger copy, which would be refused: %q", stderr)
+			}
+		})
 	}
 }
 

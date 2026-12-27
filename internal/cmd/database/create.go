@@ -65,13 +65,24 @@ does not offer backups, either flag is refused.
 starting it empty. --from restores it from another database as it was at
 --point-in-time, a moment inside that database's restore window (RFC 3339,
 for example 2026-10-30T09:00:00Z); without --point-in-time, the latest point.
-Restoring to a point in time is not available yet; restoring to the latest
-point needs a usable backup, which can take a few minutes after the first
-backup finishes.
+The restore window starts about an hour after the oldest usable full backup.
+It ends just before a recent commit, which can be 15 minutes or more behind
+the latest one. A database with no commits after the window would start has no
+window. After a major version upgrade, and on a high-availability database
+whenever the standby takes over, the window starts again from the next full
+backup, and earlier points can't be restored.
+Restoring to the latest point needs a usable backup, which can take a few
+minutes after the first backup finishes.
 The new database runs the source's major version: leave out --version, or
 give that one. Its storage must be at least the source's; --storage defaults
 to the source's. The source is unchanged, and the new database counts against
-your plan's database limit like any other.
+your plan's database limit, with one exception: holding exactly that limit,
+you can restore one of your databases that still exists, going one over the
+limit and over the resource pool by the new database's size. The new database
+must then be no larger than the source in CPU, memory, storage, high
+availability and connection pooler. Demo and a tenant already over its pool
+get no exception. Until you delete one, no database or cluster can be created
+or made larger.
 
 --logical-database adds a PostgreSQL database after the first; repeat it for
 more. --schema [DATABASE.]SCHEMA adds a schema, to the first database when
@@ -145,12 +156,22 @@ With --pooler the wait also checks that the pooler is ready.`,
 			if err != nil {
 				return err
 			}
+			overLimit := source != nil && restoreGoesOverLimit(cmd.Context(), api, source)
 			if source != nil && opts.storage == "" {
 				if opts.storage, err = sourceStorage(cmd.Context(), api, source); err != nil {
 					return err
 				}
 				// Stderr so -o json/yaml output stays clean.
-				fmt.Fprintf(f.IOStreams.ErrOut, "Using the source's storage, %s; pass --storage to give the new database more.\n", opts.storage)
+				more := "; pass --storage to give the new database more"
+				if overLimit {
+					// Over the limit the new database may not be larger.
+					more = ""
+				}
+				fmt.Fprintf(f.IOStreams.ErrOut, "Using the source's storage, %s%s.\n", opts.storage, more)
+			}
+
+			if overLimit {
+				fmt.Fprintf(f.IOStreams.ErrOut, "%s\n\n", restoreOverLimitNote)
 			}
 
 			req := client.CreateDatabaseRequest{Tags: tags,
@@ -321,6 +342,38 @@ func sourceStorage(ctx context.Context, api client.Interface, source *client.Dat
 			WithHint("pass --storage")
 	}
 	return db.Resources.Storage, nil
+}
+
+// restoreOverLimitNote tells the tenant, before the restore starts, what
+// going one over the plan's database limit means.
+const restoreOverLimitNote = "This restore takes you one database over your plan. Both count towards your usage " +
+	"until you delete one, and until then you can't create or grow clusters or databases. When you no longer " +
+	"need both, delete one. Deleting a database also deletes its automatic backups."
+
+// restoreGoesOverLimit reports whether the restore from source takes the
+// tenant one over its plan's database limit: the tenant holds exactly that
+// limit, is not on Demo, and the database restored (or the one the backup
+// was taken of) still exists. It only informs: admission decides, so a read
+// that fails says nothing.
+func restoreGoesOverLimit(ctx context.Context, api client.Interface, source *client.DatabaseSource) bool {
+	tenant, _, err := api.GetTenant(ctx)
+	if err != nil || tenant == nil || tenant.Plan == "demo" {
+		return false
+	}
+	plan, err := api.GetPlan(ctx, tenant.Plan)
+	if err != nil || plan.MaxDatabases == nil || *plan.MaxDatabases == 0 {
+		return false
+	}
+	databases, err := api.Databases().List(ctx)
+	if err != nil || int64(len(databases)) != *plan.MaxDatabases {
+		return false
+	}
+	if source.Backup != "" {
+		b, err := api.GetBackup(ctx, source.Backup)
+		return err == nil && b.Status != nil && !b.Status.DatabaseDeleted
+	}
+	db, _, err := api.Databases().Get(ctx, source.Database)
+	return err == nil && (db.Status == nil || db.Status.Phase != client.PhaseTerminating)
 }
 
 // maxQuantityLength is the longest CPU, memory or storage value the

@@ -53,6 +53,14 @@ type Interface interface {
 	// once, to the member or API key that created it.
 	CollectClusterAccessToken(ctx context.Context, cluster, id string) (*CollectedClusterAccessToken, error)
 
+	// Run names are tenant-scoped claims on kupe.run hostnames.
+	CheckRunName(ctx context.Context, name string) (*RunNameAvailability, error)
+	ListRunNames(ctx context.Context) ([]RunName, error)
+	GetRunName(ctx context.Context, name string) (*RunName, string, error)
+	CreateRunName(ctx context.Context, req CreateRunNameRequest) (*RunName, error)
+	UpdateRunName(ctx context.Context, name string, req PatchRunNameRequest, force bool) (*RunName, error)
+	DeleteRunName(ctx context.Context, name string) error
+
 	// ListAPIKeys lists all API keys for the tenant (metadata only; the
 	// raw key value is never returned). Admin-only server-side.
 	ListAPIKeys(ctx context.Context) ([]APIKey, error)

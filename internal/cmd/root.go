@@ -22,6 +22,7 @@ import (
 	membercmd "github.com/kupecloud/kupe-cli/internal/cmd/member"
 	plancmd "github.com/kupecloud/kupe-cli/internal/cmd/plan"
 	registrycmd "github.com/kupecloud/kupe-cli/internal/cmd/registry"
+	runnamecmd "github.com/kupecloud/kupe-cli/internal/cmd/runname"
 	secretcmd "github.com/kupecloud/kupe-cli/internal/cmd/secret"
 	tenantcmd "github.com/kupecloud/kupe-cli/internal/cmd/tenant"
 	usercmd "github.com/kupecloud/kupe-cli/internal/cmd/user"
@@ -136,6 +137,7 @@ Full reference: https://docs.kupe.cloud/platform/kupe-cli/`,
 	root.AddCommand(databasecmd.NewCmd(factory))
 	root.AddCommand(appcmd.NewCmd(factory))
 	root.AddCommand(registrycmd.NewCmd(factory))
+	root.AddCommand(runnamecmd.NewCmd(factory))
 	root.AddCommand(membercmd.NewCmd(factory))
 	root.AddCommand(tenantcmd.NewCmd(factory))
 	root.AddCommand(invoicecmd.NewCmd(factory))

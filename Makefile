@@ -87,7 +87,7 @@ vet-live: ## Compile-check the live suite without running it (no credentials nee
 # Built once with go install (checked against the Go checksum database) into a
 # cache directory keyed by linter version and Go version, so a re-run needs no
 # network and a go.mod Go bump rebuilds it on CI's Go.
-GOLANGCI_LINT_VERSION := v2.1.6
+GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_GO_VERSION := $(shell GOTOOLCHAIN=$(GOTOOLCHAIN) $(GO) env GOVERSION)
 GOLANGCI_LINT_DIR := $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/kupe-cli-gates/golangci-lint/$(GOLANGCI_LINT_VERSION)-$(GOLANGCI_GO_VERSION)
 GOLANGCI_LINT_BIN := $(GOLANGCI_LINT_DIR)/golangci-lint
@@ -108,7 +108,7 @@ fmt: ## Format code
 	gofmt -s -w .
 
 gosec: ## Run gosec against the codebase
-	GOCACHE="$(GOCACHE)" GOWORK=off $(GO) run github.com/securego/gosec/v2/cmd/gosec@v2.25.0 -exclude-generated ./...
+	GOCACHE="$(GOCACHE)" GOWORK=off $(GO) run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -exclude-generated ./...
 
 govulncheck: ## Run govulncheck against the codebase
 	GOCACHE="$(GOCACHE)" GOWORK=off $(GO) run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...

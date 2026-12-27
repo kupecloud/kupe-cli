@@ -37,6 +37,10 @@ func ReadInput(ctx context.Context, input io.Reader, limit int64) ([]byte, error
 		finish = func() {
 			if !stop() {
 				<-done
+			} else if ctx.Err() != nil {
+				// The context was cancelled but its callback had not started,
+				// and now never will.
+				_ = closer.Close()
 			}
 		}
 	}

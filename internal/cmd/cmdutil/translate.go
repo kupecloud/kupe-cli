@@ -135,6 +135,11 @@ var refusals = []refusal{
 		code: client.CodePlanLimitReached, phrase: " limit reached: ", exit: cli.ExitConflict,
 		fallback: func(noun, _ string) string { return "your plan's " + noun + " limit is reached" },
 		hint: func(noun, _ string) string {
+			// Deleting a database takes its automatic backups with it, so
+			// this hint never just says to delete one.
+			if noun == "database" {
+				return "Deleting a database also deletes its automatic backups. If you are restoring, read the restore guide before you delete anything."
+			}
 			return fmt.Sprintf("delete a %s (\"kupe %s delete <name>\") or upgrade your plan", noun, noun)
 		},
 	},

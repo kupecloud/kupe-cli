@@ -109,6 +109,9 @@ type Fake struct {
 	// deterministic. Empty string → "fake-id".
 	NextAPIKeyID string
 
+	// RunNames holds the tenant's claims by name.
+	RunNames map[string]client.RunName
+
 	// Secrets keyed by name.
 	Secrets         map[string]*client.Secret
 	ListSecretsErr  error
@@ -300,6 +303,7 @@ func New() *Fake {
 		GetClusterSeq:        map[string][]*client.Cluster{},
 		Kubeconfigs:          map[string]*client.ClusterKubeconfig{},
 		APIKeys:              map[string]*client.APIKey{},
+		RunNames:             map[string]client.RunName{},
 		Secrets:              map[string]*client.Secret{},
 		GetSecretSeq:         map[string][]*client.Secret{},
 		DatabasesByName:      map[string]*client.Database{},

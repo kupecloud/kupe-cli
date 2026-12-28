@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
 )
@@ -15,9 +15,8 @@ import (
 // TestClassifySpinnerRunErr pins the classification order for errors coming
 // out of tea.Program.Run. Regression for the --wait-timeout bug: bubbletea
 // returns ErrProgramKilled *wrapping* the external context's error
-// (vendor/github.com/charmbracelet/bubbletea/tea.go), so the deadline must
-// be classified before the kill sentinel or a timeout is misreported as a
-// user interrupt.
+// (charm.land/bubbletea/v2, tea.go), so the deadline must be classified
+// before the kill sentinel or a timeout is misreported as a user interrupt.
 func TestClassifySpinnerRunErr(t *testing.T) {
 	otherErr := errors.New("renderer exploded")
 	tests := []struct {
@@ -86,24 +85,30 @@ func TestRunSpinnerDeadlineReturnsWaitTimeout(t *testing.T) {
 	}
 }
 
-// TestSpinnerModelCtrlCCancels asserts the raw-mode ^C key press still maps
-// to context.Canceled (→ exit 130), unchanged by the timeout fix.
-func TestSpinnerModelCtrlCCancels(t *testing.T) {
-	cancelled := false
-	m := spinnerModel{cancelPoll: func() { cancelled = true }}
+// TestSpinnerModelInterruptKeysCancel asserts the raw-mode ^C, ^\ and ^D key
+// presses still map to context.Canceled (→ exit 130), unchanged by the
+// timeout fix.
+func TestSpinnerModelInterruptKeysCancel(t *testing.T) {
+	for _, code := range []rune{'c', '\\', 'd'} {
+		key := tea.KeyPressMsg{Code: code, Mod: tea.ModCtrl}
+		t.Run(key.String(), func(t *testing.T) {
+			cancelled := false
+			m := spinnerModel{cancelPoll: func() { cancelled = true }}
 
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	got, ok := updated.(spinnerModel)
-	if !ok {
-		t.Fatalf("Update returned %T; want spinnerModel", updated)
-	}
-	if !errors.Is(got.err, context.Canceled) {
-		t.Fatalf("err = %v; want context.Canceled", got.err)
-	}
-	if !cancelled {
-		t.Fatal("cancelPoll was not invoked on ^C")
-	}
-	if code := cli.ExitCode(got.err); code != cli.ExitInterrupted {
-		t.Fatalf("exit code = %d; want %d", code, cli.ExitInterrupted)
+			updated, _ := m.Update(key)
+			got, ok := updated.(spinnerModel)
+			if !ok {
+				t.Fatalf("Update returned %T; want spinnerModel", updated)
+			}
+			if !errors.Is(got.err, context.Canceled) {
+				t.Fatalf("err = %v; want context.Canceled", got.err)
+			}
+			if !cancelled {
+				t.Fatal("cancelPoll was not invoked")
+			}
+			if code := cli.ExitCode(got.err); code != cli.ExitInterrupted {
+				t.Fatalf("exit code = %d; want %d", code, cli.ExitInterrupted)
+			}
+		})
 	}
 }

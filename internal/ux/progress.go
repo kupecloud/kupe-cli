@@ -73,7 +73,7 @@ func WaitFor(ctx context.Context, io *cli.IOStreams, opts WaitForOpts) error {
 		defer cancel()
 	}
 
-	if io.SpinnersEnabled {
+	if io.SpinnersEnabled && !consoleRefusesVT {
 		return runSpinner(ctx, io, opts)
 	}
 	return runPlain(ctx, io, opts)

@@ -89,7 +89,7 @@ vet-live: ## Compile-check the live suite without running it (no credentials nee
 # cache directory keyed by linter version and Go version, so a re-run needs no
 # network and a go.mod Go bump rebuilds it on CI's Go.
 # renovate: datasource=go depName=github.com/golangci/golangci-lint/v2
-GOLANGCI_LINT_VERSION := v2.15.0
+GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_GO_VERSION := $(shell GOTOOLCHAIN=$(GOTOOLCHAIN) $(GO) env GOVERSION)
 GOLANGCI_LINT_DIR := $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/kupe-cli-gates/golangci-lint/$(GOLANGCI_LINT_VERSION)-$(GOLANGCI_GO_VERSION)
 GOLANGCI_LINT_BIN := $(GOLANGCI_LINT_DIR)/golangci-lint

@@ -186,13 +186,6 @@ release:
     curl -fsSL https://get.kupe.cloud | sh
     ```
 
+# semantic-release writes the notes. A list here would repeat every change.
 changelog:
-  use: github
-  sort: asc
-  filters:
-    exclude:
-      - "^docs:"
-      - "^chore:"
-      - "^test:"
-      - "^ci:"
-      - "^style:"
+  disable: true

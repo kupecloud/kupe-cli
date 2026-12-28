@@ -47,6 +47,10 @@ func TestClusterList_JSON(t *testing.T) {
 
 Most command packages define a small local `factoryWith` helper that wires `cli.Test()` streams, a temporary config file, and `internal/client/clienttest.Fake`. Shared fake API behavior lives in `internal/client/clienttest/`.
 
+### Keyring
+
+Tests never reach the OS keyring. In a test binary every keyring call panics until the package's `TestMain` calls `auth.UseMemoryKeyringForTest()`, which swaps in an in-memory keyring. A login with `KUPE_STORAGE=plaintext` needs this too: it deletes the context's keyring entry.
+
 ### What to test
 
 For each command:

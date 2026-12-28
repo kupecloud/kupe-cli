@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -59,17 +60,17 @@ func TestFlagParseErrorsExitMisuse(t *testing.T) {
 		{
 			name:    "malformed bool",
 			args:    []string{"database", "create", "x", "--ha=maybe"},
-			wantMsg: `invalid argument "maybe" for "--ha" flag: strconv.ParseBool: parsing "maybe": invalid syntax`,
+			wantMsg: `invalid argument "maybe" for "--ha" flag: must be true or false`,
 		},
 		{
 			name:    "malformed bool on cluster create",
 			args:    []string{"cluster", "create", "x", "--ha=maybe"},
-			wantMsg: `invalid argument "maybe" for "--ha" flag: strconv.ParseBool: parsing "maybe": invalid syntax`,
+			wantMsg: `invalid argument "maybe" for "--ha" flag: must be true or false`,
 		},
 		{
 			name:    "malformed duration",
 			args:    []string{"database", "create", "x", "--wait-timeout", "two"},
-			wantMsg: `invalid argument "two" for "--wait-timeout" flag: time: invalid duration "two"`,
+			wantMsg: `invalid argument "two" for "--wait-timeout" flag: must be a duration like "30s" or "5m"`,
 		},
 		{
 			name:    "missing flag value",
@@ -79,12 +80,12 @@ func TestFlagParseErrorsExitMisuse(t *testing.T) {
 		{
 			name:    "malformed int",
 			args:    []string{"int32-test", "--count", "two"},
-			wantMsg: `invalid argument "two" for "--count" flag: strconv.ParseInt: parsing "two": invalid syntax`,
+			wantMsg: `invalid argument "two" for "--count" flag: must be an integer`,
 		},
 		{
 			name:    "out-of-range int",
 			args:    []string{"int32-test", "--count", "2147483648"},
-			wantMsg: `invalid argument "2147483648" for "--count" flag: strconv.ParseInt: parsing "2147483648": value out of range`,
+			wantMsg: `invalid argument "2147483648" for "--count" flag: must be an integer`,
 		},
 		{
 			name:    "unknown flag",
@@ -111,6 +112,51 @@ func TestFlagParseErrorsExitMisuse(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The help layout customers know, kept across pflag versions: a bool flag shows
+// its name alone, and its default only when that is true.
+func TestHelpFlagLayout(t *testing.T) {
+	c := &cobra.Command{Use: "layout-test", Short: "Layout", Run: func(*cobra.Command, []string) {}}
+	c.Flags().Bool("ha", false, "Run three replicas")
+	c.Flags().BoolP("wait", "w", true, "Wait until ready")
+	c.Flags().String("name", "", "A name")
+	c.Flags().StringSlice("tag", nil, "A tag")
+	c.Flags().Duration("wait-timeout", 30*time.Minute, "Give up after this long")
+
+	io, _, _ := cli.Test()
+	root := newRootCmd(io, &cli.GlobalFlags{})
+	root.AddCommand(c)
+	c.InitDefaultHelpFlag()
+
+	want := `Usage:
+  kupe layout-test [flags]
+
+Flags:
+      --ha                      Run three replicas
+  -h, --help                    help for layout-test
+      --name string             A name
+      --tag strings             A tag
+  -w, --wait                    Wait until ready (default true)
+      --wait-timeout duration   Give up after this long (default 30m0s)
+
+Global Flags:
+`
+	if got := c.UsageString(); !strings.HasPrefix(got, want) {
+		t.Errorf("help layout changed:\n got:\n%s\nwant:\n%s", got, want)
+	}
+
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		c.InitDefaultHelpFlag()
+		if strings.Contains(c.UsageString(), "[=") {
+			t.Errorf("%s: help shows [= after a flag:\n%s", c.CommandPath(), c.UsageString())
+		}
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(root)
 }
 
 // Controls: flags that parse still reach RunE, and an error RunE returns

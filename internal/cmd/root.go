@@ -7,8 +7,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/kupecloud/kupe-cli/internal/build"
 	"github.com/kupecloud/kupe-cli/internal/cli"
@@ -124,6 +126,7 @@ Full reference: https://docs.kupe.cloud/platform/kupe-cli/`,
 
 	flags.Bind(root)
 	root.SetHelpTemplate(helpTemplate)
+	root.SetUsageTemplate(strings.ReplaceAll(root.UsageTemplate(), "Flags.FlagUsages", "Flags | flagUsages"))
 	root.SetFlagErrorFunc(flagParseError)
 
 	root.AddCommand(newVersionCmd(io))
@@ -202,6 +205,26 @@ func markMisuse(c *cobra.Command) {
 	for _, sub := range c.Commands() {
 		markMisuse(sub)
 	}
+}
+
+func init() {
+	cobra.AddTemplateFunc("flagUsages", flagUsages)
+}
+
+// flagUsages renders flags for help. pflag 1.1 adds "[=true|false]" to every
+// bool flag; hiding IsBoolFlag from it keeps the flag name alone.
+func flagUsages(flags *pflag.FlagSet) string {
+	type plainValue struct{ pflag.Value }
+	shown := pflag.NewFlagSet("", pflag.ContinueOnError)
+	shown.SortFlags = flags.SortFlags
+	flags.VisitAll(func(f *pflag.Flag) {
+		c := *f
+		if c.Value.Type() == "bool" {
+			c.Value = plainValue{f.Value}
+		}
+		shown.AddFlag(&c)
+	})
+	return shown.FlagUsages()
 }
 
 // helpTemplate trims Cobra's default to remove the noisy trailing "Use ..."

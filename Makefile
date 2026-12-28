@@ -28,6 +28,7 @@ GOCACHE ?= $(PWD)/.tmp/go-build
 # removed one. A caller value wins; this repo's CI does not set one, so CI
 # lints with a cold cache in the checkout.
 export GOLANGCI_LINT_CACHE ?= $(CURDIR)/.tmp/golangci-lint
+# renovate: datasource=github-releases depName=goreleaser/goreleaser
 GORELEASER_VERSION := v2.15.2
 
 # ldflags inject into internal/build.
@@ -87,6 +88,7 @@ vet-live: ## Compile-check the live suite without running it (no credentials nee
 # Built once with go install (checked against the Go checksum database) into a
 # cache directory keyed by linter version and Go version, so a re-run needs no
 # network and a go.mod Go bump rebuilds it on CI's Go.
+# renovate: datasource=go depName=github.com/golangci/golangci-lint/v2
 GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_GO_VERSION := $(shell GOTOOLCHAIN=$(GOTOOLCHAIN) $(GO) env GOVERSION)
 GOLANGCI_LINT_DIR := $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/kupe-cli-gates/golangci-lint/$(GOLANGCI_LINT_VERSION)-$(GOLANGCI_GO_VERSION)

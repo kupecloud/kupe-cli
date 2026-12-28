@@ -181,7 +181,15 @@ func runSpinner(ctx context.Context, io *cli.IOStreams, opts WaitForOpts) error 
 	// The context already carries SIGINT and SIGTERM. Bubbletea's own handler
 	// ends the program without an error, so a wait stopped by SIGTERM could
 	// be reported as finished.
-	p := tea.NewProgram(m, tea.WithOutput(io.ErrOut), tea.WithInput(io.In), tea.WithContext(pollCtx), tea.WithoutSignalHandler())
+	//
+	// Stdin is only read for the interrupt keys. Bubbletea cannot read
+	// /dev/null or a file on Linux, so it gets no input unless that is a
+	// terminal.
+	in := io.In
+	if !io.IsStdinTTY() {
+		in = nil
+	}
+	p := tea.NewProgram(m, tea.WithOutput(io.ErrOut), tea.WithInput(in), tea.WithContext(pollCtx), tea.WithoutSignalHandler())
 	finalModel, err := p.Run()
 	if err != nil {
 		return classifySpinnerRunErr(err)

@@ -9,6 +9,7 @@ package auth
 import (
 	"errors"
 	"fmt"
+	"testing"
 
 	"github.com/zalando/go-keyring"
 )
@@ -60,6 +61,32 @@ var (
 	keyringSet    = keyring.Set
 	keyringDelete = keyring.Delete
 )
+
+// A test binary never gets the OS keyring: every call panics until the test
+// package asks for the in-memory one. It panics rather than returning an error
+// because Manager ignores errors when it purges the other backend, so a test
+// that logs in with plaintext storage would delete the developer's own login
+// and still pass.
+func init() {
+	if testing.Testing() {
+		blockKeyring()
+	}
+}
+
+func blockKeyring() {
+	keyringGet = func(_, _ string) (string, error) { panic(keyringBlocked) }
+	keyringSet = func(_, _, _ string) error { panic(keyringBlocked) }
+	keyringDelete = func(_, _ string) error { panic(keyringBlocked) }
+}
+
+const keyringBlocked = "test reached the OS keyring: call auth.UseMemoryKeyringForTest from the package's TestMain"
+
+// UseMemoryKeyringForTest gives the test binary an in-memory keyring. Call it
+// from TestMain. Test-only; production code never calls this.
+func UseMemoryKeyringForTest() {
+	keyring.MockInit()
+	keyringGet, keyringSet, keyringDelete = keyring.Get, keyring.Set, keyring.Delete
+}
 
 // realKeyring is the production implementation backed by zalando/go-keyring.
 type realKeyring struct{}

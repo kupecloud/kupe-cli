@@ -2,10 +2,32 @@ package auth
 
 import (
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/zalando/go-keyring"
 )
+
+func TestMain(m *testing.M) {
+	UseMemoryKeyringForTest()
+	os.Exit(m.Run())
+}
+
+// A plaintext login deletes the context's keyring entry and ignores the
+// error, so only a panic makes a test that reaches the OS keyring fail.
+func TestBlockedKeyringFailsAPlaintextLogin(t *testing.T) {
+	swapKeyringFns(t, nil, nil, nil)
+	blockKeyring()
+	m := newManagerWith(NewKeyringStorage(), NewPlaintextStorage(t.TempDir()+"/credentials.yaml"), "plaintext")
+
+	defer func() {
+		if got := recover(); got != keyringBlocked {
+			t.Fatalf("recovered %v; want the keyring guard's panic", got)
+		}
+	}()
+	_, _ = m.Set("acme", "kupe_test")
+	t.Fatal("a plaintext login did not hit the keyring guard")
+}
 
 // swapKeyringFns temporarily replaces the low-level keyring function vars and
 // returns a restore func. Lets us simulate raw backend errors (e.g. a D-Bus

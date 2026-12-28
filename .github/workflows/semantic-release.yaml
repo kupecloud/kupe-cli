@@ -48,9 +48,9 @@ jobs:
 
       - name: Semantic Release
         id: semantic
-        uses: cycjimmy/semantic-release-action@b12c8f6015dc215fe37bc154d4ad456dd3833c90 # v6.0.0
+        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
         with:
-          semantic_version: 24
+          semantic_version: 25
           # conventional-changelog-conventionalcommits stays below 10: 10 needs
           # conventional-changelog-writer 9, which only semantic-release 26 has.
           # With 10.3.0 the release notes were empty; 10.4.0 fails the release.

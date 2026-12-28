@@ -108,7 +108,7 @@ exactly what'll land in the tap/bucket.
    `pre-commit run --all-files --hook-stage manual`: every hook in
    `.pre-commit-config.yaml`, the same gate a PR runs. `release` needs it.
 2. `release` — local [`semantic-release.yaml`](../.github/workflows/semantic-release.yaml)
-   (semantic-release 24 with [`.releaserc.json`](../.releaserc.json)), which:
+   (semantic-release 25 with [`.releaserc.json`](../.releaserc.json)), which:
    - Analyses commits since the last tag.
    - If a release-worthy commit is present, creates tag `vX.Y.Z`, generates a
      Conventional-Changelog release body, and publishes a GitHub Release.

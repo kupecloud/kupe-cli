@@ -177,7 +177,11 @@ func runSpinner(ctx context.Context, io *cli.IOStreams, opts WaitForOpts) error 
 	// Render to stderr so data on stdout stays uncluttered. Use the
 	// alternate-screen-off mode — we want to share the terminal with the
 	// command that will print the result after us.
-	p := tea.NewProgram(m, tea.WithOutput(io.ErrOut), tea.WithInput(io.In), tea.WithContext(pollCtx))
+	//
+	// The context already carries SIGINT and SIGTERM. Bubbletea's own handler
+	// ends the program without an error, so a wait stopped by SIGTERM could
+	// be reported as finished.
+	p := tea.NewProgram(m, tea.WithOutput(io.ErrOut), tea.WithInput(io.In), tea.WithContext(pollCtx), tea.WithoutSignalHandler())
 	finalModel, err := p.Run()
 	if err != nil {
 		return classifySpinnerRunErr(err)

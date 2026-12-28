@@ -3,14 +3,28 @@ package auth
 import (
 	"errors"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/zalando/go-keyring"
 )
 
+// blockedAtStart records, before TestMain swaps in the in-memory keyring,
+// whether a test binary starts without the OS keyring.
+var blockedAtStart bool
+
 func TestMain(m *testing.M) {
+	// Compared by address: calling it would delete a real entry if the guard
+	// were missing.
+	blockedAtStart = reflect.ValueOf(keyringDelete).Pointer() != reflect.ValueOf(keyring.Delete).Pointer()
 	UseMemoryKeyringForTest()
 	os.Exit(m.Run())
+}
+
+func TestTestBinaryStartsWithoutTheOSKeyring(t *testing.T) {
+	if !blockedAtStart {
+		t.Fatal("a test binary starts with the real OS keyring; want the guard installed by init")
+	}
 }
 
 // A plaintext login deletes the context's keyring entry and ignores the

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,5 +113,34 @@ func TestSpinnerModelInterruptKeysCancel(t *testing.T) {
 				t.Fatalf("exit code = %d; want %d", code, cli.ExitInterrupted)
 			}
 		})
+	}
+}
+
+// A wait must work without a terminal on stdin. On Linux, Bubble Tea cannot
+// read from /dev/null or a regular file.
+func TestRunSpinnerWithoutTerminalOnStdin(t *testing.T) {
+	file, err := os.Create(filepath.Join(t.TempDir(), "stdin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	for _, in := range []*os.File{null, file} {
+		io, _, errOut := cli.Test()
+		io.In, io.SpinnersEnabled = in, true
+		err := WaitFor(context.Background(), io, WaitForOpts{
+			Label: "cluster prod", DoneVerb: "ready",
+			Poll: func(context.Context) (string, bool, error) { return "Running", true, nil },
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", in.Name(), err)
+		}
+		if !strings.Contains(errOut.String(), "cluster prod ready") {
+			t.Fatalf("%s: output %q", in.Name(), errOut.String())
+		}
 	}
 }

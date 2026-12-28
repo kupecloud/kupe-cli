@@ -28,8 +28,6 @@ GOCACHE ?= $(PWD)/.tmp/go-build
 # removed one. A caller value wins; this repo's CI does not set one, so CI
 # lints with a cold cache in the checkout.
 export GOLANGCI_LINT_CACHE ?= $(CURDIR)/.tmp/golangci-lint
-# renovate: datasource=github-releases depName=goreleaser/goreleaser
-GORELEASER_VERSION := v2.15.2
 
 # ldflags inject into internal/build.
 LDFLAGS := -s -w \
@@ -123,10 +121,19 @@ go-env: ## Print the Go environment the pre-commit Go hooks run with
 ## Release
 
 snapshot: ## Build a local goreleaser snapshot (no publish, no sign/sbom)
-	GOCACHE="$(GOCACHE)" GOWORK=off $(GO) run github.com/goreleaser/goreleaser/v2@$(GORELEASER_VERSION) release --snapshot --clean --skip=publish,sign,sbom
+	GOCACHE="$(GOCACHE)" GOWORK=off ./scripts/goreleaser.sh release --snapshot --clean --skip=publish,sign,sbom
 
-release-check: ## Validate .goreleaser.yaml
-	GOCACHE="$(GOCACHE)" GOWORK=off $(GO) run github.com/goreleaser/goreleaser/v2@$(GORELEASER_VERSION) check
+release-check: ## Check the release config, and that release binaries are built with the Go in go.mod
+	GOCACHE="$(GOCACHE)" ./scripts/goreleaser.sh check
+	@# The release config builds from vendor/, which its before hook fills.
+	GOWORK=off $(GO) mod vendor
+	GOCACHE="$(GOCACHE)" GOWORK=off ./scripts/goreleaser.sh build --snapshot --clean --single-target --skip=before
+	@set -e; want=$$($(GO) env GOVERSION); found=0; \
+	for f in dist/*/kupe*; do \
+		found=1; $(GO) version -m "$$f" | sed -n 1p; \
+		got=$$($(GO) version "$$f" | awk '{print $$NF}'); \
+		[ "$$got" = "$$want" ] || { echo "error: $$f was built with $$got, not $$want"; exit 1; }; \
+	done; [ "$$found" = 1 ]
 
 manpages: ## Generate shell completions + man(1) pages into ./completions/ and ./manpages/ — same script the goreleaser before-hook runs
 	VERSION="$(VERSION)" COMMIT="$(GIT_COMMIT)" DATE="$(BUILD_DATE)" ./scripts/completions-and-manpages.sh

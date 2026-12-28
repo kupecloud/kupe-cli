@@ -117,9 +117,9 @@ homebrew_casks:
     # ID notarization via the top-level `notarize:` config.
     hooks:
       post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/kupe"]
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/kupe"]
           end
     # Only the root manpage is referenced — the archive ships the full
     # per-subcommand tree for distro packagers (deb/rpm) but Homebrew
@@ -131,11 +131,6 @@ homebrew_casks:
       bash: "completions/kupe.bash"
       zsh: "completions/kupe.zsh"
       fish: "completions/kupe.fish"
-    # `verified:` is Homebrew's anti-typosquat attestation — the URL
-    # prefix the cask is allowed to download from. Required for `brew
-    # audit --strict` to pass.
-    url:
-      verified: github.com/kupecloud/kupe-cli/releases/download
     # `zap trash:` is what `brew uninstall --zap` removes — without it the CLI's
     # on-disk state survives an uninstall (homebrew-tap LOW-2). The CLI writes
     # its config to ~/.config/kupe/config.yaml and, when no OS keyring is

@@ -51,11 +51,12 @@ jobs:
         uses: cycjimmy/semantic-release-action@b12c8f6015dc215fe37bc154d4ad456dd3833c90 # v6.0.0
         with:
           semantic_version: 24
-          # conventional-changelog-conventionalcommits is PINNED: 10.4.0 needs
-          # conventional-changelog-writer@9, which semantic-release 24 lacks.
+          # conventional-changelog-conventionalcommits stays below 10: 10 needs
+          # conventional-changelog-writer 9, which only semantic-release 26 has.
+          # With 10.3.0 the release notes were empty; 10.4.0 fails the release.
           # extra_plugins takes no comments; every line is a package name.
           extra_plugins: |
-            conventional-changelog-conventionalcommits@10.3.0
+            conventional-changelog-conventionalcommits@9.3.1
             @semantic-release/exec
             @semantic-release/git
         env:

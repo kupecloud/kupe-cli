@@ -152,15 +152,7 @@ release:
     ```
 
 changelog:
-  use: github
-  sort: asc
-  filters:
-    exclude:
-      - "^docs:"
-      - "^chore:"
-      - "^test:"
-      - "^ci:"
-      - "^style:"
+  disable: true                         # semantic-release writes the notes
 ```
 
 ## Signing
@@ -268,7 +260,7 @@ Git tags prefixed `v`: `v0.1.0`, `v0.2.0-rc.1`, `v1.0.0`. Goreleaser strips the 
 
 ### Release notes
 
-Auto-generated from commit messages by goreleaser (`changelog.use: github`). Commit messages follow a light convention:
+semantic-release writes them from the commit messages, using `.releaserc.json`. goreleaser adds only the install steps. Commit messages follow a light convention:
 
 ```
 feat: add kupe cluster wait command
@@ -277,7 +269,7 @@ docs: document exec-plugin kubeconfig mode
 chore: bump go to 1.26.3
 ```
 
-`feat:` and `fix:` show up in release notes; `docs:`/`chore:`/`test:` are filtered out.
+`feat:`, `fix:`, `perf:` and `refactor:` show up in release notes; the other types are left out.
 
 ## GitHub Actions
 

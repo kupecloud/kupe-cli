@@ -49,7 +49,7 @@ Most command packages define a small local `factoryWith` helper that wires `cli.
 
 ### Keyring
 
-Tests never reach the OS keyring. In a test binary every keyring call panics until the package's `TestMain` calls `auth.UseMemoryKeyringForTest()`, which swaps in an in-memory keyring. A login with `KUPE_STORAGE=plaintext` needs this too: it deletes the context's keyring entry.
+Unit tests never reach the OS keyring. In a test binary every keyring call panics until the package's `TestMain` calls `auth.UseMemoryKeyringForTest()`, which swaps in an in-memory keyring. A login with `KUPE_STORAGE=plaintext` needs this too: it deletes the context's keyring entry.
 
 ### What to test
 

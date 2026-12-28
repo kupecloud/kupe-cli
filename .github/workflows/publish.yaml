@@ -59,7 +59,7 @@ jobs:
           # Installer 4 brings cosign 3 by default. cosign 3 signs a file into
           # one bundle; .goreleaser.yaml writes the separate .sig and .pem that
           # scripts/install.sh and users check. Move all of them together.
-          cosign-release: v2.6.1
+          cosign-release: v2.6.6
 
       - name: Install Syft
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4

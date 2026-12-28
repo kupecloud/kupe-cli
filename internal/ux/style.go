@@ -5,7 +5,13 @@
 // ANSI.
 package ux
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"os"
+	"sync"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
+)
 
 // Palette defines the CLI-wide colour scheme. Keep it small — three semantic
 // colours plus dim — so every phase/status style maps onto the same base.
@@ -17,14 +23,50 @@ type Palette struct {
 }
 
 // DefaultPalette: ANSI bright green / yellow / red + ANSI faint for dim.
-// lipgloss honours NO_COLOR and non-TTY streams automatically via its
-// detected-profile heuristic, but we also gate every caller by
-// IOStreams.ColorEnabled for belt-and-braces consistency.
+// A style's own Render always writes ANSI codes, so render through paint,
+// which leaves them out when the terminal has no colour. Callers also check
+// IOStreams.ColorEnabled.
 var DefaultPalette = Palette{
-	Success: lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(10)),
-	Warn:    lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(11)),
-	Error:   lipgloss.NewStyle().Foreground(lipgloss.ANSIColor(9)),
+	Success: lipgloss.NewStyle().Foreground(lipgloss.BrightGreen),
+	Warn:    lipgloss.NewStyle().Foreground(lipgloss.BrightYellow),
+	Error:   lipgloss.NewStyle().Foreground(lipgloss.BrightRed),
 	Dim:     lipgloss.NewStyle().Faint(true),
+}
+
+// stdoutHasColor reports whether output shows colour, from stdout and the
+// environment of this process.
+var stdoutHasColor = sync.OnceValue(func() bool {
+	return hasColor(os.Getenv, consoleRefusesVT, func() bool {
+		return colorprofile.Detect(os.Stdout, os.Environ()) > colorprofile.ASCII
+	})
+})
+
+// hasColor holds the rules that colorprofile does not have: any value of
+// NO_COLOR counts, CI and CLICOLOR=0 mean plain unless CLICOLOR_FORCE is set,
+// and so does a Windows console that refuses escape codes, unless ANSICON or
+// ConEmu handles them. detect says what stdout itself supports.
+func hasColor(getenv func(string) string, consoleRefuses bool, detect func() bool) bool {
+	if getenv("NO_COLOR") != "" {
+		return false
+	}
+	if force := getenv("CLICOLOR_FORCE"); force != "" && force != "0" {
+		return true
+	}
+	if getenv("CI") != "" || getenv("CLICOLOR") == "0" {
+		return false
+	}
+	if consoleRefuses && getenv("ANSICON") == "" && getenv("ConEmuANSI") != "ON" {
+		return false
+	}
+	return detect()
+}
+
+// paint renders s in the style, or returns it plain when stdout has no colour.
+func paint(style lipgloss.Style, s string) string {
+	if !stdoutHasColor() {
+		return s
+	}
+	return style.Render(s)
 }
 
 // PhaseStyle returns the palette entry that maps to a resource phase
@@ -50,5 +92,5 @@ func ColorPhase(phase string, colorEnabled bool) string {
 	if !colorEnabled {
 		return phase
 	}
-	return PhaseStyle(phase).Render(phase)
+	return paint(PhaseStyle(phase), phase)
 }

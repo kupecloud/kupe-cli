@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
 )
@@ -71,7 +71,7 @@ func (m spinnerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.spinner, cmd = m.spinner.Update(msg)
 		return m, cmd
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		// Bubbletea puts the TTY into raw mode, so the terminal driver
 		// no longer translates ^C into SIGINT — the byte is delivered to
 		// us as a key press. Without this branch the keystroke would be
@@ -79,8 +79,8 @@ func (m spinnerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// is exactly the "I can't ctrl-c out of provisioning" symptom
 		// users report. ^\ (SIGQUIT) and ^D (EOF on raw stdin) get the
 		// same treatment so the spinner is never a roach motel.
-		switch msg.Type {
-		case tea.KeyCtrlC, tea.KeyCtrlBackslash, tea.KeyCtrlD:
+		switch msg.String() {
+		case "ctrl+c", `ctrl+\`, "ctrl+d":
 			if m.cancelPoll != nil {
 				m.cancelPoll()
 			}
@@ -110,9 +110,9 @@ func (m spinnerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m spinnerModel) View() string {
+func (m spinnerModel) View() tea.View {
 	if m.done {
-		return "" // clear the line — final status is printed by runSpinner.
+		return tea.NewView("") // clear the line — final status is printed by runSpinner.
 	}
 	phase := m.phaseOverride
 	if phase == "" {
@@ -122,12 +122,12 @@ func (m spinnerModel) View() string {
 		phase = "waiting"
 	}
 	elapsed := humaniseElapsed(time.Since(m.started))
-	return fmt.Sprintf("%s %s %s  %s",
-		m.spinner.View(),
-		PhaseStyle(phase).Render(phase),
-		DefaultPalette.Dim.Render("["+elapsed+"]"),
-		DefaultPalette.Dim.Render(m.label),
-	)
+	return tea.NewView(fmt.Sprintf("%s %s %s  %s",
+		paint(DefaultPalette.Dim, m.spinner.View()),
+		paint(PhaseStyle(phase), phase),
+		paint(DefaultPalette.Dim, "["+elapsed+"]"),
+		paint(DefaultPalette.Dim, m.label),
+	))
 }
 
 // classifySpinnerRunErr maps the error returned by tea.Program.Run onto the
@@ -152,7 +152,6 @@ func classifySpinnerRunErr(err error) error {
 func runSpinner(ctx context.Context, io *cli.IOStreams, opts WaitForOpts) error {
 	sp := spinner.New()
 	sp.Spinner = spinner.Dot
-	sp.Style = DefaultPalette.Dim
 
 	// Wrap the caller's ctx in a child we can cancel from the KeyCtrlC
 	// branch in Update. The caller's ctx is the one signal.NotifyContext
@@ -193,7 +192,7 @@ func runSpinner(ctx context.Context, io *cli.IOStreams, opts WaitForOpts) error 
 	}
 	// Print a final status line so the user keeps a record on scrollback.
 	fmt.Fprintf(io.ErrOut, "%s %s\n",
-		DefaultPalette.Success.Render("✓"),
+		paint(DefaultPalette.Success, "✓"),
 		fmt.Sprintf("%s %s (%s)", opts.Label, opts.DoneVerb, humaniseElapsed(time.Since(final.started))),
 	)
 	return nil

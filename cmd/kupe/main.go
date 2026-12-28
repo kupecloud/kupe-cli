@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/kupecloud/kupe-cli/internal/cmd"
+	"github.com/kupecloud/kupe-cli/internal/ux"
 )
 
 func main() {
@@ -21,6 +22,9 @@ func main() {
 func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	restore := ux.EnableConsole()
+	defer restore()
 
 	return cmd.Execute(ctx)
 }

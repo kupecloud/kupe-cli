@@ -105,22 +105,24 @@ sboms:
     documents:
       - "{{ .ArtifactName }}.sbom.spdx.json"
 
-brews:                                  # NOT homebrew_casks — formula installs on macOS *and* Linux
+homebrew_casks:                         # works on macOS and Linux
   - repository:
       owner: kupecloud
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
-    homepage: "https://kupe.cloud"
+    homepage: "https://kupe.cloud/"
     description: "Official CLI for Kupe Cloud"
     license: "Apache-2.0"
     commit_author:
       name: "kupey[bot]"
       email: "297991083+kupey[bot]@users.noreply.github.com"
-    install: |
-      bin.install "kupe"
-      generate_completions_from_executable(bin/"kupe", "completion")
-    test: |
-      assert_match "kupe version", shell_output("#{bin}/kupe version")
+    binaries: [kupe]
+    hooks:                              # our binaries are not signed by Apple
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/kupe"]
+          end
 
 scoops:
   - repository:
@@ -193,7 +195,7 @@ Published to GitHub Release alongside the archive. Vulnerability scanning can co
 
 Tap repo: [`kupecloud/homebrew-tap`](https://github.com/kupecloud/homebrew-tap) (needs creating; see [Open items](#open-items)).
 
-Goreleaser auto-pushes an updated formula on each release. Users install with:
+Goreleaser auto-pushes an updated cask on each release. Users install with:
 
 ```bash
 brew install kupecloud/tap/kupe

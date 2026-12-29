@@ -167,6 +167,7 @@ Authenticate and store credentials for the current or a new context.
 | Flag | Description |
 |------|-------------|
 | `--method METHOD` | `oidc` (default device-code flow) or `token` (long-lived API key). |
+| `--no-browser` | Print the sign-in link without opening a browser. No effect with `--method token`. |
 | `--token TOKEN` | API key to store when `--method token` is used. Required in non-interactive token mode. |
 | `--tenant NAME` | Tenant to associate with this context. Prompts if not set. |
 | `--api-url URL` | Override API base URL for this context. |
@@ -190,6 +191,9 @@ and enter this code:
 
 Logged in to tenant Acme Corp (acme-corp) as billy@acme.com.
 Switched current context to acme-corp (was staging).
+
+# Open the link yourself, e.g. in a private window
+$ kupe auth login --tenant acme-corp --no-browser
 
 # Scripted API-key bootstrap
 $ kupe auth login --method token --tenant acme-corp --token "$KUPE_TOKEN" --context prod

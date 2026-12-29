@@ -25,11 +25,16 @@ import (
 //  3. Best-effort opens the user's browser at verification_uri_complete
 //     (the URL with the code pre-filled) so the local-laptop happy path
 //     is one click. Failure is fine — the prompt has already shown the
-//     code and URL.
+//     code and URL. WithoutBrowser skips this step.
 //  4. Polls the token endpoint until the user approves, the code expires,
 //     or the user denies. golang.org/x/oauth2 handles the
 //     authorization_pending / slow_down RFC 8628 error mapping.
-func DeviceFlow(ctx context.Context, prompt DevicePrompt, issuer, clientID, scopes string) (OIDCTokenSet, error) {
+func DeviceFlow(ctx context.Context, prompt DevicePrompt, issuer, clientID, scopes string, opts ...DeviceOption) (OIDCTokenSet, error) {
+	var options deviceOptions
+	for _, opt := range opts {
+		opt(&options)
+	}
+
 	// Route every device-flow HTTP call — device authorization and the token
 	// polling loop — through the bounded auth client. http.DefaultClient has
 	// no timeout, and x/oauth2 builds its device requests with a plain
@@ -75,11 +80,13 @@ func DeviceFlow(ctx context.Context, prompt DevicePrompt, issuer, clientID, scop
 	// user_code so the user only has to confirm; bare verification_uri
 	// requires them to type the code on the page. Either failing is fine —
 	// the prompt has already shown both.
-	target := da.VerificationURIComplete
-	if target == "" {
-		target = da.VerificationURI
+	if !options.noBrowser {
+		target := da.VerificationURIComplete
+		if target == "" {
+			target = da.VerificationURI
+		}
+		_ = browserOpener(target)
 	}
-	_ = browserOpener(target)
 
 	tok, err := cfg.DeviceAccessToken(ctx, da)
 	if err != nil {
@@ -95,6 +102,19 @@ func DeviceFlow(ctx context.Context, prompt DevicePrompt, issuer, clientID, scop
 		out.IDToken = idTok
 	}
 	return out, nil
+}
+
+// DeviceOption changes how DeviceFlow behaves.
+type DeviceOption func(*deviceOptions)
+
+type deviceOptions struct {
+	noBrowser bool
+}
+
+// WithoutBrowser leaves the browser closed: the user opens the link the
+// prompt printed, for example in a private window.
+func WithoutBrowser() DeviceOption {
+	return func(o *deviceOptions) { o.noBrowser = true }
 }
 
 // DevicePrompt is invoked once when the device authorization response

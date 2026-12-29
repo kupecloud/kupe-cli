@@ -481,6 +481,55 @@ func TestOIDCLoginSwitchesCurrentContext(t *testing.T) {
 	}
 }
 
+// TestLoginNoBrowserFlag parses the real flag: by default the OIDC login
+// opens the browser once, and --no-browser leaves it closed while still
+// printing the link and code.
+func TestLoginNoBrowserFlag(t *testing.T) {
+	tests := []struct {
+		name      string
+		extraArgs []string
+		wantOpens int
+	}{
+		{name: "default opens the browser", wantOpens: 1},
+		{name: "no-browser leaves it closed", extraArgs: []string{"--no-browser"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			authentikURL := startFakeAuthentik(t)
+			var opened []string
+			t.Cleanup(auth.SetBrowserOpenerForTest(func(u string) error {
+				opened = append(opened, u)
+				return nil
+			}))
+			t.Setenv("KUPE_API_TOKEN", "")
+			api := startFakeAPI(t, "acme-corp", "oidc-access")
+			f, _ := testFactory(t)
+			io, _, errOut := cli.Test()
+			f.IOStreams = io
+
+			cmd := newLoginCmd(f)
+			cmd.SetArgs(append([]string{
+				"--tenant", "acme-corp",
+				"--api-url", api,
+				"--oidc-base-url", authentikURL,
+				"--oidc-client-id", "kupe-cli",
+			}, tt.extraArgs...))
+			if err := cmd.ExecuteContext(context.Background()); err != nil {
+				t.Fatalf("login: %v", err)
+			}
+
+			if len(opened) != tt.wantOpens {
+				t.Errorf("browser opened %d times (%q); want %d", len(opened), opened, tt.wantOpens)
+			}
+			for _, want := range []string{authentikURL + "/device", "WDJB-MJHT"} {
+				if !strings.Contains(errOut.String(), want) {
+					t.Errorf("stderr missing %q: %q", want, errOut.String())
+				}
+			}
+		})
+	}
+}
+
 // TestLoginValidationErrorTenantAccessDenied: a person who signed in but is
 // not a member gets a membership message, not the token-role hint
 // (kupe-cli#73, review F4); other 403s keep the role hint.

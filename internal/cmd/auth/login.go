@@ -47,6 +47,7 @@ type loginOpts struct {
 	oidcBaseURL  string
 	oidcClientID string
 	noSwitch     bool
+	noBrowser    bool
 	// setDefault is accepted and ignored: login switches by default now.
 	setDefault bool
 }
@@ -65,7 +66,9 @@ Two methods are supported:
     Runs an OAuth 2.0 Device Authorization (RFC 8628) flow against Kupe's sign-in service.
     The CLI prints a short user code and a verification URL; you open the
     URL on any device with a browser (your laptop tries to open it for you
-    automatically) and approve. The CLI stores the resulting access and
+    automatically) and approve. Pass --no-browser to open the URL yourself,
+    for example in a private window when your browser is signed in as
+    someone else. The CLI stores the resulting access and
     refresh tokens; the refresh token rotates transparently on subsequent
     commands.
 
@@ -87,6 +90,9 @@ The logged-in context becomes the current one. Pass --no-switch to keep the
 current context and only store the new credentials.`,
 		Example: `  # Interactive OIDC login on your laptop
   kupe auth login --tenant acme
+
+  # Print the sign-in link and open it yourself, e.g. in a private window
+  kupe auth login --tenant acme --no-browser
 
   # Same, against a different environment (override the API and OIDC hosts).
   # Bare hostnames are fine. The CLI prepends https:// when missing.
@@ -112,6 +118,7 @@ current context and only store the new credentials.`,
 	cmd.Flags().StringVar(&opts.oidcClientID, "oidc-client-id", "", "OIDC public client_id (env: KUPE_OIDC_CLIENT_ID, default "+build.OIDCClientID+")")
 	cmd.Flags().StringVar(&opts.context, "context", "", "Context name (default: tenant name)")
 	cmd.Flags().BoolVar(&opts.noSwitch, "no-switch", false, "Keep the current context instead of switching to this one")
+	cmd.Flags().BoolVar(&opts.noBrowser, "no-browser", false, "Print the sign-in link without opening a browser")
 	// --set-default predates switching by default. Kept hidden so scripts
 	// that pass it keep working.
 	cmd.Flags().BoolVar(&opts.setDefault, "set-default", false, "No effect: login switches to the new context by default")
@@ -295,7 +302,11 @@ func runOIDCLogin(cmd *cobra.Command, f *cli.Factory, opts *loginOpts, cfg *conf
 		}
 	}
 
-	ts, err := auth.DeviceFlow(cmd.Context(), prompt, issuer, clientID, build.OIDCScopes)
+	var deviceOpts []auth.DeviceOption
+	if opts.noBrowser {
+		deviceOpts = append(deviceOpts, auth.WithoutBrowser())
+	}
+	ts, err := auth.DeviceFlow(cmd.Context(), prompt, issuer, clientID, build.OIDCScopes, deviceOpts...)
 	if err != nil {
 		return cli.Wrap(cli.ExitGeneral, "OIDC login", err)
 	}

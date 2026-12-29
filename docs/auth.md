@@ -178,7 +178,7 @@ Logged in to tenant Acme Corp (acme-corp) as billy@acme.com.
 Steps:
 
 1. Prompt for tenant (hidden if `--tenant` or `KUPE_TENANT` set).
-2. Start the OIDC device-code flow and print the verification URL and user code.
+2. Start the OIDC device-code flow, print the verification URL and user code, and try to open the URL with the code pre-filled in the default browser. `--no-browser` skips the browser, so you can paste the printed link where you choose, for example into a private window when the default browser is signed in as someone else. It has no effect with `--method token`.
 3. Poll Authentik until the user approves and a token set is returned.
 4. Validate by calling `GET /api/v1/tenants/{tenant}` with the access token.
 5. Store the OIDC token set in keyring (or plaintext fallback).

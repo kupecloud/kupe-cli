@@ -54,6 +54,7 @@ Read logs with kubectl or in the console.`,
 			WaitTimeout: 10 * time.Minute,
 		}),
 		newWaitCmd(f),
+		newRunCmd(f), newRunsCmd(f), newCancelCmd(f),
 		cmdutil.TagCmd(f, service.Tagger(func(tags *map[string]string) *client.PatchJobRequest {
 			return &client.PatchJobRequest{Tags: tags}
 		})),

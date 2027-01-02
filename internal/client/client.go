@@ -131,9 +131,10 @@ func (c *Client) requestWithETag(ctx context.Context, method, path, etag string,
 // requestOptions keeps destructive subresources from inheriting ordinary
 // DELETE retries. A limiter refusal (429) still permits one safe retry.
 type requestOptions struct {
-	ifNoneMatch string
-	noReplay    bool
-	noRedirect  bool
+	ifNoneMatch    string
+	idempotencyKey string
+	noReplay       bool
+	noRedirect     bool
 }
 
 func (c *Client) requestWithOptions(ctx context.Context, method, path, etag string, body, result any, opts requestOptions) (string, error) {
@@ -381,6 +382,9 @@ func (c *Client) newRequest(ctx context.Context, method, path, etag string, body
 	}
 	if len(options) > 0 && options[0].ifNoneMatch != "" {
 		req.Header.Set("If-None-Match", options[0].ifNoneMatch)
+	}
+	if len(options) > 0 && options[0].idempotencyKey != "" {
+		req.Header.Set("Idempotency-Key", options[0].idempotencyKey)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, &RequestNotSentError{Err: err}

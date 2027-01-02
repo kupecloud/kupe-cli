@@ -1,11 +1,62 @@
 package clienttest
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 
 	"github.com/kupecloud/kupe-cli/internal/client"
 )
+
+func (f *Fake) StartJobRun(_ context.Context, job string, req client.StartJobRunRequest, key string) (*client.JobRun, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("StartJobRun:" + job)
+	f.JobRunStarts = append(f.JobRunStarts, req)
+	f.JobRunKeys = append(f.JobRunKeys, key)
+	return f.StartJobRunResult, f.StartJobRunErr
+}
+
+func (f *Fake) ListJobRuns(_ context.Context, job string) ([]client.JobRun, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("ListJobRuns:" + job)
+	var items []client.JobRun
+	for _, item := range f.JobRuns {
+		if item.Job == job {
+			items = append(items, item)
+		}
+	}
+	return items, f.ListJobRunsErr
+}
+
+func (f *Fake) GetJobRun(_ context.Context, job, run string) (*client.JobRun, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("GetJobRun:" + job + "/" + run)
+	if f.GetJobRunErr != nil {
+		return nil, f.GetJobRunErr
+	}
+	if len(f.GetJobRunSeq) > 0 {
+		item := f.GetJobRunSeq[0]
+		f.GetJobRunSeq = f.GetJobRunSeq[1:]
+		return item, nil
+	}
+	for _, item := range f.JobRuns {
+		if item.Job == job && item.ID == run {
+			return &item, nil
+		}
+	}
+	return nil, &client.APIError{StatusCode: 404, Message: fmt.Sprintf("job run %q not found", run)}
+}
+
+func (f *Fake) CancelJobRun(_ context.Context, job, run string) (*client.JobRun, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("CancelJobRun:" + job + "/" + run)
+	return f.CancelJobRunResult, f.CancelJobRunErr
+}
 
 // Jobs stores new jobs as Pending and records the exact create and patch bodies.
 func (f *Fake) Jobs() client.ResourceAPI[client.Job, client.CreateJobRequest, client.PatchJobRequest] {

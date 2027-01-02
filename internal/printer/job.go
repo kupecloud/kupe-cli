@@ -73,7 +73,7 @@ func jobWords(words []string) string {
 	}
 	quoted := make([]string, len(words))
 	for i, word := range words {
-		quoted[i] = quoteTagControl(word)
+		quoted[i] = quoteControl(word)
 	}
 	return strings.Join(quoted, " ")
 }

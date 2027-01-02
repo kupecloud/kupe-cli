@@ -159,6 +159,28 @@ the values. Job writes print one confirmation line on stdout by default.
 With JSON or YAML, stdout carries the final job. Progress, image resolution
 and the resume note go to stderr.
 
+**Job runs** (`kupe job runs NAME`)
+
+| Column | Source |
+| --- | --- |
+| RUN | `.id` |
+| STATE | `.status.state` |
+| STARTED BY | `.createdBy` |
+| CREATED | Time since `.createdAt` |
+| DURATION | Start to end, or start to now while running. Before start, `-` |
+| MESSAGE | `.status.message` or `-` |
+
+An empty list prints guidance on stderr. JSON and YAML return an empty
+array on stdout. `kupe job runs NAME RUN` shows the full run. Tables quote
+control characters in input, messages and results. JSON and YAML preserve
+the original text.
+
+By default `kupe job run NAME` prints only the ID. With `--wait`, progress
+goes to stderr and stdout shows the ID, state and any reason, message
+and result. A failed or cancelled run still prints its final details.
+The cancel command prints whether cancellation is underway or complete.
+JSON and YAML give the full run for both commands.
+
 **Registry** (`kupe registry list`):
 
 | Column | Source | Wide only? |

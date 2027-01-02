@@ -86,6 +86,13 @@ func (e *APIError) Body() []byte { return e.body }
 // current context pointing at a different tenant.
 const CodeTenantAccessDenied = "tenant_access_denied"
 
+const (
+	CodeJobInputNotAllowed = "job_input_not_allowed"
+	CodeJobRunLimit        = "job_run_limit"
+	CodeJobRunKeyReused    = "job_run_key_reused"
+	CodeJobRunFinished     = "job_run_finished"
+)
+
 // ErrorCode returns the canonical error code carried by err's APIError,
 // lower-cased for case-insensitive comparison, or "" when err is not an
 // APIError or the server sent a legacy envelope without a code.

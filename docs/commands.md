@@ -71,6 +71,10 @@ Commands in this document map one-to-one to endpoints in [kupe-api/api/swagger.j
 | `GET /api/v1/tenants/{tenant}/jobs/{job}` | `kupe job get`, `kupe job wait` and reads before guarded updates | v1 |
 | `PATCH /api/v1/tenants/{tenant}/jobs/{job}` | `kupe job update`, `pause`, `resume`, `tag` | v1 |
 | `DELETE /api/v1/tenants/{tenant}/jobs/{job}` | `kupe job delete` | v1 |
+| `POST /api/v1/tenants/{tenant}/jobs/{job}/runs` | `kupe job run` | v1 |
+| `GET /api/v1/tenants/{tenant}/jobs/{job}/runs` | `kupe job runs` | v1 |
+| `GET /api/v1/tenants/{tenant}/jobs/{job}/runs/{run}` | `kupe job runs NAME RUN`, `kupe job run --wait` | v1 |
+| `POST /api/v1/tenants/{tenant}/jobs/{job}/runs/{run}/cancel` | `kupe job cancel` | v1 |
 | `GET /api/v1/tenants/{tenant}/databases` | `kupe database list` | v1 |
 | `POST /api/v1/tenants/{tenant}/databases` | `kupe database create` | v1 |
 | `GET /api/v1/tenants/{tenant}/databases/{name}` | `kupe database get` (also `kupe database wait`) | v1 |
@@ -1445,6 +1449,52 @@ The deadline is 30 minutes and `--timeout` sets a different one.
 `delete NAME` asks for confirmation and waits for removal. Use `--yes`
 for automation, `--wait=false` to return early or `--wait-timeout` to
 change the 10-minute deadline.
+
+### Run, inspect and cancel
+
+These commands work with a run-only API key. They call only the run routes.
+Starting and cancelling require admin access. Readonly access lets you
+list runs and see their results.
+
+```sh
+run=$(kupe job run nightly-report --idempotency-key deploy-481)
+kupe job runs nightly-report "$run"
+```
+
+`run NAME` prints the run ID as soon as the API accepts the request. Use
+`--wait` to follow the run and print its result. The default wait of 65
+minutes covers the one-hour job limit and five minutes to start. Raise
+`--wait-timeout` for longer jobs. A timeout or Ctrl+C stops the wait and
+leaves the run going.
+
+Use `--input TEXT` or `--input-file FILE` (`-` for stdin) to pass up to 4096
+bytes of UTF-8 text without NUL as `KUPE_RUN_INPUT`. The CLI preserves
+the final newline. The job must allow input. Anyone who can read runs can
+see the input and result. Keep secrets out of both.
+
+Retry a CI step with the same `--idempotency-key` and input to get the same
+run while Kupe keeps it. Kupe keeps ended runs for 24 hours or until they
+fall outside the newest 20 for the job. Recreating the job also lets the
+same key start a new run. If the start fails without a clear answer, check
+`kupe job runs NAME` before retrying.
+
+`runs NAME` lists runs started through Kupe, newest first. Add a run ID
+for details. `cancel NAME RUN` asks Kupe to stop that run. Check its state
+with `runs NAME RUN`. For scheduled runs, open the job in the console.
+To stop a scheduled run, open it in the cluster in the console and delete it.
+
+| Exit | Outcome |
+| --- | --- |
+| 0 | Accepted, or `Succeeded` with `--wait` |
+| 1 | `Failed` or `Cancelled` with `--wait` |
+| 2 | Invalid flags or input, or the job refuses input |
+| 3 | Sign-in, role or API key scope refusal |
+| 4 | Job or run missing, or jobs unavailable |
+| 5 | Key reused with different input, run already finished, or job being deleted |
+| 6 | Run limit or rate limit |
+| 7 | API unreachable, server error or contact lost while waiting |
+| 8 | Wait timed out |
+| 130 | Interrupted |
 
 ## `kupe database` — Databases
 

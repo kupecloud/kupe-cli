@@ -140,6 +140,12 @@ type Fake struct {
 	ListJobsErr, GetJobErr, CreateJobErr, UpdateJobErr, DeleteJobErr error
 	JobCreates                                                       []client.CreateJobRequest
 	JobPatches                                                       []client.PatchJobRequest
+	JobRuns                                                          []client.JobRun
+	JobRunStarts                                                     []client.StartJobRunRequest
+	JobRunKeys                                                       []string
+	StartJobRunResult, CancelJobRunResult                            *client.JobRun
+	GetJobRunSeq                                                     []*client.JobRun
+	StartJobRunErr, ListJobRunsErr, GetJobRunErr, CancelJobRunErr    error
 
 	// Databases keyed by name. CreateDatabase stores the request with the
 	// API's defaults applied; UpdateRMW applies patches in place.

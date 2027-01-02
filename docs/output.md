@@ -134,10 +134,30 @@ confirmation also go to stderr, leaving the success line on stdout.
 | DISPLAY | `.displayName` or `.name` | |
 | MAX-CLUSTERS | `.maxClusters` | |
 | MAX-DATABASES | `.maxDatabases`, or `-` when the server does not report it | |
+| MAX-JOBS | `.maxJobs`, or `-` when the server does not report it | |
 | MAX-REGISTRY-STORAGE | `.registry.maxStorage`, or `-` when the server reports no registry allowance | |
 | POOL | `.resourcePool` formatted as CPU/MEM/STORAGE | |
 | METRICS-SERIES | `.observabilityPool.maxActiveSeries` | ✓ |
 | LOG-GB | `.observabilityPool.logIngestGB` | ✓ |
+
+**Job** (`kupe job list`)
+
+| Column | Source | Wide only |
+| --- | --- | --- |
+| NAME | `.name` | |
+| CLUSTER | `.cluster` | |
+| NAMESPACE | `.namespace` | |
+| SCHEDULE | `.schedule.cron` with `(paused)` when paused, or `-` without a schedule | |
+| PHASE | `.status.phase` | |
+| AGE | Time since `.createdAt` | |
+| IMAGE | `.image` | ✓ |
+| SERVICE ACCOUNT | `.serviceAccountName` or `No cluster access` | ✓ |
+
+`kupe job get` shows the Ready condition's message and the source of each
+variable. Tables show literal variable names only. JSON and YAML include
+the values. Job writes print one confirmation line on stdout by default.
+With JSON or YAML, stdout carries the final job. Progress, image resolution
+and the resume note go to stderr.
 
 **Registry** (`kupe registry list`):
 

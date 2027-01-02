@@ -35,6 +35,7 @@ func (e *TerminalPhaseError) Error() string {
 // take no name.
 type subject struct {
 	noun, name string
+	target     string
 	singleton  bool
 }
 
@@ -136,9 +137,12 @@ func waitForPhase[T any](ctx context.Context, streams *cli.IOStreams, subj subje
 // Converge says when a service's spec change has taken effect, for
 // WaitForConverged.
 type Converge[T any] struct {
+	// Target is the successful phase. The default is Running.
+	Target string
 	// ObservedGeneration reads status.observedGeneration: the generation
 	// the operator last applied. The operator advances it only on a pass
-	// that applied the spec, so a failed pass never reads as converged.
+	// that applied the spec. Jobs use the Ready condition's generation
+	// on failure so a stale failure cannot stop a newer wait.
 	ObservedGeneration func(T) int64
 	// Settled, when set, must also hold: for a database, its Ready
 	// condition, since the operator applies a change before its instances
@@ -153,13 +157,13 @@ type Converge[T any] struct {
 
 // WaitForConverged is the wait behind `update --wait`: it polls get until
 // the operator has applied the spec at generation (observedGeneration
-// caught up), the phase is Running and converge.Settled holds.
+// caught up), the target phase is reached and converge.Settled holds.
 //
 // observedGeneration, not a phase transition, is the signal: an in-place
 // change (a resize the operator applies to a quota) never leaves Running,
 // so waiting for the phase to change would hang. A generation of 0 (an
 // older server that returns none) disables that check, and the wait
-// degrades to "phase is Running". Degraded beyond converge.DegradedGrace,
+// uses the phase alone. Degraded beyond converge.DegradedGrace,
 // once observedGeneration has caught up, and Terminating at any time end the
 // wait with a *TerminalPhaseError. Returns the last
 // resource seen (the zero value if none was).
@@ -169,6 +173,10 @@ func WaitForConverged[T any](ctx context.Context, streams *cli.IOStreams, noun, 
 
 func waitForConverged[T any](ctx context.Context, streams *cli.IOStreams, subj subject, get PhaseGetter[T], converge Converge[T], generation int64, timeout time.Duration) (T, error) {
 	var latest T
+	target := converge.Target
+	if target == "" {
+		target = client.PhaseRunning
+	}
 	var degradedSince time.Time
 	poll := PollPhase(get, func(resource T, phase string) (bool, error) {
 		latest = resource
@@ -199,7 +207,7 @@ func waitForConverged[T any](ctx context.Context, streams *cli.IOStreams, subj s
 			}
 		case client.PhaseTerminating:
 			return false, &TerminalPhaseError{Noun: subj.noun, Name: subj.name, Phase: phase}
-		case client.PhaseRunning:
+		case target:
 			if !applied {
 				return false, nil
 			}
@@ -250,6 +258,9 @@ func RunWait[T any](ctx context.Context, streams *cli.IOStreams, noun, name, for
 
 func runWait[T any](ctx context.Context, streams *cli.IOStreams, subj subject, forPhase string, get PhaseGetter[T], timeout time.Duration) error {
 	target := NormalizePhase(forPhase)
+	if subj.target == "" && (target == client.PhaseReady || target == client.PhaseFailed) {
+		target = ""
+	}
 	switch target {
 	case "":
 		return cli.MisuseError(fmt.Sprintf("unsupported --for value %q", forPhase))
@@ -270,6 +281,10 @@ func runWait[T any](ctx context.Context, streams *cli.IOStreams, subj subject, f
 // server-side phase constants (or PhaseDeleted). Returns "" for unknowns.
 func NormalizePhase(s string) string {
 	switch strings.ToLower(s) {
+	case "ready":
+		return client.PhaseReady
+	case "failed":
+		return client.PhaseFailed
 	case "running":
 		return client.PhaseRunning
 	case "deleted", "gone":

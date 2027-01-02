@@ -1,0 +1,18 @@
+Name:             nightly-report
+Phase:            Ready
+Message:          the job is ready
+Cluster:          prod
+Namespace:        reports
+Image:            registry.example/report@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Command:          bin/report
+Args:             -
+Variables:        MODE (value), DATABASE_URL (Secret reports-db, key uri)
+Service Account:  report-reader
+Requests:         50m CPU, 64Mi memory
+Limits:           1 CPU, 512Mi memory
+Time Limit:       1h
+Retries:          0
+Run Input:        off
+Schedule:         0 2 * * * (Europe/London) (paused)
+Created:          2099-01-01T00:00:00Z (0s ago)
+Tags:             team=data

@@ -41,9 +41,10 @@ and every image in it (its deletion protection is turned off for you). They
 cannot be restored. Deletion stops at the first step that fails, such as a
 cluster an app environment still uses, and what was deleted before it stays
 deleted, so delete your apps first ("kupe app list"); run the command again
-to finish. --cascade never deletes databases: a tenant that still has any is
-refused until each one is deleted ("kupe db list", then "kupe db update NAME
---deletion-protection=false" and "kupe db delete NAME").
+to finish. --cascade never deletes jobs or databases. Delete every job first
+with "kupe job list" and "kupe job delete NAME". For databases, use
+"kupe db list", then "kupe db update NAME --deletion-protection=false" and
+"kupe db delete NAME".
 
 Manual database backups do not block deletion: they are deleted with the
 tenant and cannot be restored afterwards. The warning lists them; list them
@@ -63,7 +64,7 @@ Pass --wait to block until it disappears.`,
 	}
 
 	cmd.Flags().StringVar(&opts.confirm, "confirm", "", "Tenant name, typed out to confirm (required; must equal the current context's tenant)")
-	cmd.Flags().BoolVar(&opts.cascade, "cascade", false, "Also delete every cluster and the registry, with every image in it (never databases: delete those first)")
+	cmd.Flags().BoolVar(&opts.cascade, "cascade", false, "Also delete every cluster and the registry, with every image in it (never jobs or databases, delete those first)")
 	cmd.Flags().BoolVar(&opts.wait, "wait", false, "Wait until the tenant is gone before returning")
 	cmd.Flags().DurationVar(&opts.waitTimeout, "wait-timeout", 30*time.Minute, "Give up waiting after this long (exit 8)")
 	return cmd
@@ -135,7 +136,7 @@ func runDelete(ctx context.Context, f *cli.Factory, opts *deleteOpts) error {
 // printDeleteTenantWarning writes the destructive-action summary to stderr
 // (same stream the cluster delete warning uses) so it never pollutes a
 // captured stdout. With --cascade it enumerates the clusters that go with
-// the tenant and says that databases are never part of it. The manual
+// the tenant and says that jobs and databases are never part of it. The manual
 // backups follow (printManualBackupsWarning), then a blank line.
 func printDeleteTenantWarning(io *cli.IOStreams, name string, cascade bool, clusters []client.Cluster) {
 	fmt.Fprintf(io.ErrOut, "\nDeleting tenant %q will:\n", name)
@@ -155,7 +156,7 @@ func printDeleteTenantWarning(io *cli.IOStreams, name string, cascade bool, clus
 			}
 			fmt.Fprintln(io.ErrOut, "  - Stop at the first cluster an app environment still uses. Clusters deleted before it stay deleted, so delete your apps first (kupe app list).")
 		}
-		fmt.Fprintln(io.ErrOut, "  - Not delete databases: --cascade never does, and the tenant is refused while it has any.")
+		fmt.Fprintln(io.ErrOut, "  - Leave jobs and databases in place. Delete them before deleting the tenant.")
 	}
 }
 
@@ -264,6 +265,9 @@ func mapDeleteErr(err error, name string) error {
 	case client.IsConflict(err) && code == client.TenantDeleteCodeClustersExist:
 		return cli.WrapAPI(cli.ExitConflict, fmt.Sprintf("tenant %q still has clusters", name), err).
 			WithHint(fmt.Sprintf("delete them first (kupe cluster list / kupe cluster delete NAME) or pass --cascade:\n  kupe tenant delete --confirm %s --cascade", name))
+	case client.IsConflict(err) && code == client.TenantDeleteCodeJobsExist:
+		return cli.WrapAPI(cli.ExitConflict, fmt.Sprintf("tenant %q still has jobs; --cascade never deletes them", name), err).
+			WithHint("delete each job first:\n  kupe job list\n  kupe job delete NAME")
 	case client.IsConflict(err) && code == client.TenantDeleteCodeDatabasesExist:
 		return cli.WrapAPI(cli.ExitConflict, fmt.Sprintf("tenant %q still has databases; --cascade never deletes them", name), err).
 			WithHint("delete each database first:\n  kupe db list\n  kupe db update NAME --deletion-protection=false\n  kupe db delete NAME")

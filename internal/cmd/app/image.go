@@ -10,6 +10,7 @@ import (
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
 	"github.com/kupecloud/kupe-cli/internal/client"
+	"github.com/kupecloud/kupe-cli/internal/cmd/cmdutil"
 	"github.com/kupecloud/kupe-cli/internal/printer"
 )
 
@@ -65,7 +66,7 @@ func imageError(err error) error {
 	default:
 		return releaseRequestError(err, "", "", false)
 	}
-	result := cli.Wrap(code, message, &safeReleaseCause{cause: err})
+	result := cli.Wrap(code, message, cmdutil.SafeRequestCause(err))
 	var api *client.APIError
 	if client.ErrorCode(err) == "image_unavailable" && errors.As(err, &api) && api.RetryAfter > 0 {
 		return result.WithHint(fmt.Sprintf("try again in %s", api.RetryAfter))

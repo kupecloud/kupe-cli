@@ -111,3 +111,21 @@ func TestSingleton_WaitHintsLeaveTheNameOut(t *testing.T) {
 		t.Fatalf("named = %v", named)
 	}
 }
+
+func TestClusterRejectsJobPhases(t *testing.T) {
+	service := Service[client.Cluster, client.CreateClusterRequest, client.PatchClusterRequest]{
+		Noun: "cluster", API: client.Interface.Clusters,
+	}
+	fake := clienttest.New()
+	f := singletonFactory(t, fake)
+	for _, phase := range []string{"ready", "failed"} {
+		for _, err := range []error{
+			execute(service.WaitCmd(f, Help{}), "prod", "--for", phase, "--timeout", "1ms"),
+			execute(service.ListCmd(f, Help{}), "--phase", phase),
+		} {
+			if cli.ExitCode(err) != cli.ExitMisuse || len(fake.Calls) != 0 {
+				t.Fatalf("%s: error=%v calls=%v", phase, err, fake.Calls)
+			}
+		}
+	}
+}

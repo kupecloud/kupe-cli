@@ -1,0 +1,3 @@
+NAME            CLUSTER  NAMESPACE  SCHEDULE            PHASE   AGE
+nightly-report  prod     reports    0 2 * * * (paused)  Ready   0s
+load-prices     prod     reports    -                   Failed  0s

@@ -66,7 +66,7 @@ func (s Service[T, C, P]) Tagger(patch func(*map[string]string) *P) Tagger[T] {
 
 // subject is what the service's waits and hints are about.
 func (s Service[T, C, P]) subject(name string) subject {
-	return subject{noun: s.Noun, name: name, singleton: s.Singleton != ""}
+	return subject{noun: s.Noun, name: name, target: s.Converge.Target, singleton: s.Singleton != ""}
 }
 
 // target is the name a built command acts on: the singleton's, else the
@@ -176,9 +176,8 @@ func (s Service[T, C, P]) ListCmd(f *cli.Factory, help Help) *cobra.Command {
 			want := ""
 			if phase != "" {
 				want = NormalizePhase(phase)
-				if want == "" || want == PhaseDeleted {
-					return cli.MisuseError(fmt.Sprintf("unknown --phase %q", phase)).
-						WithHint("valid phases: pending | provisioning | running | upgrading | degraded | terminating")
+				if err := s.checkListPhase(phase, want); err != nil {
+					return err
 				}
 			}
 			format, err := printer.Resolve(f, output)
@@ -209,6 +208,22 @@ func (s Service[T, C, P]) ListCmd(f *cli.Factory, help Help) *cobra.Command {
 	cmd.Flags().StringVar(&phase, "phase", "", fmt.Sprintf("Filter to %s in this phase (client-side)", plural(s.Noun)))
 	AddTagFilterFlag(cmd, &tags)
 	return cmd
+}
+
+func (s Service[T, C, P]) checkListPhase(raw, phase string) error {
+	invalid := cli.MisuseError(fmt.Sprintf("unknown --phase %q", raw))
+	if s.Converge.Target == client.PhaseReady {
+		switch phase {
+		case client.PhasePending, client.PhaseReady, client.PhaseFailed, client.PhaseTerminating:
+			return nil
+		}
+		return invalid.WithHint("valid phases: pending | ready | failed | terminating")
+	}
+	switch phase {
+	case "", PhaseDeleted, client.PhaseReady, client.PhaseFailed:
+		return invalid.WithHint("valid phases: pending | provisioning | running | upgrading | degraded | terminating")
+	}
+	return nil
 }
 
 // GetCmd builds `get NAME`.

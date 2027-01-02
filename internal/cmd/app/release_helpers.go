@@ -10,6 +10,7 @@ import (
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
 	"github.com/kupecloud/kupe-cli/internal/client"
+	"github.com/kupecloud/kupe-cli/internal/cmd/cmdutil"
 )
 
 func selectEnvironment(ctx context.Context, api client.Interface, args []string) (string, string, error) {
@@ -93,19 +94,6 @@ func staleReviewError() error {
 	return cli.ConflictError("environment changed since the review; review the current configuration above and run the command again")
 }
 
-// A transport error can contain submitted values or credential-source output.
-// Keep its identity for classification, but expose only a safe message.
-type safeReleaseCause struct{ cause error }
-
-func (e *safeReleaseCause) Error() string {
-	var api *client.APIError
-	if errors.As(e.cause, &api) && api.RequestID != "" {
-		return "request failed (request-id: " + api.RequestID + ")"
-	}
-	return "request failed"
-}
-func (e *safeReleaseCause) Unwrap() error { return e.cause }
-
 func releaseRequestError(err error, app, env string, write bool) error {
 	if err == nil {
 		return nil
@@ -145,7 +133,7 @@ func releaseRequestError(err error, app, env string, write bool) error {
 				return cli.WrapAPI(code, message, err)
 			}
 		}
-		return cli.Wrap(code, message, &safeReleaseCause{cause: err})
+		return cli.Wrap(code, message, cmdutil.SafeRequestCause(err))
 	}
 	code, message := cli.ExitUnavailable, "could not reach kupe-api"
 	var setup *client.RequestNotSentError
@@ -164,7 +152,7 @@ func releaseRequestError(err error, app, env string, write bool) error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		code = cli.ExitTimeout
 	}
-	result := cli.Wrap(code, message, &safeReleaseCause{cause: err})
+	result := cli.Wrap(code, message, cmdutil.SafeRequestCause(err))
 	if app != "" && env != "" {
 		return result.WithHint("kupe app env get " + app + " " + env + "\nkupe app releases " + app + " " + env)
 	}

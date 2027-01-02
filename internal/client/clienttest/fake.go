@@ -135,6 +135,12 @@ type Fake struct {
 	VaultWriteResult   *client.VaultWriteResult
 	VaultVersions      []int64
 
+	JobsByName                                                       map[string]*client.Job
+	GetJobSeq                                                        map[string][]*client.Job
+	ListJobsErr, GetJobErr, CreateJobErr, UpdateJobErr, DeleteJobErr error
+	JobCreates                                                       []client.CreateJobRequest
+	JobPatches                                                       []client.PatchJobRequest
+
 	// Databases keyed by name. CreateDatabase stores the request with the
 	// API's defaults applied; UpdateRMW applies patches in place.
 	DatabasesByName  map[string]*client.Database
@@ -306,6 +312,8 @@ func New() *Fake {
 		RunNames:             map[string]client.RunName{},
 		Secrets:              map[string]*client.Secret{},
 		GetSecretSeq:         map[string][]*client.Secret{},
+		JobsByName:           map[string]*client.Job{},
+		GetJobSeq:            map[string][]*client.Job{},
 		DatabasesByName:      map[string]*client.Database{},
 		GetDatabaseSeq:       map[string][]*client.Database{},
 		DatabaseBindings:     map[string]*client.DatabaseBinding{},

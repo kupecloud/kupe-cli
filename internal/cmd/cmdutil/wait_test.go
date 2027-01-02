@@ -155,6 +155,7 @@ func TestMapWaitErr_ExitCodesAndWording(t *testing.T) {
 
 func TestNormalizePhase_AcceptsFriendlySpellings(t *testing.T) {
 	tests := map[string]string{
+		"ready": client.PhaseReady, "FAILED": client.PhaseFailed,
 		"running": client.PhaseRunning, "RUNNING": client.PhaseRunning, "Pending": client.PhasePending,
 		"provisioning": client.PhaseProvisioning, "upgrading": client.PhaseUpgrading,
 		"degraded": client.PhaseDegraded, "terminating": client.PhaseTerminating,

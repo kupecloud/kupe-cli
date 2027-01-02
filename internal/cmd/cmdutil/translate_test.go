@@ -50,6 +50,8 @@ func TestTranslateCommon(t *testing.T) {
 		{"creation paused", 400, client.CodeCreationPaused,
 			"Database creation is temporarily paused while we expand platform capacity. Please try again later.",
 			cli.ExitUnavailable, "", "status.kupe.cloud"},
+		{"jobs switched off", 404, client.JobCodeUnavailable, "jobs are not available on this platform",
+			cli.ExitNotFound, "", "existing jobs can still be listed, paused and deleted"},
 		{"databases switched off", 404, client.DatabaseCodeUnavailable, "databases are not available on this platform",
 			cli.ExitNotFound, "", "a platform setting, not an outage"},
 		{"registries switched off", 404, client.RegistryCodeUnavailable, "registries are not available on this platform",

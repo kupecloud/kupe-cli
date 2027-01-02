@@ -29,11 +29,13 @@ var tagTargets = []tagTarget{
 	{[]string{"secret"}, []string{"credentials"}, "secret"},
 	{[]string{"database", "binding"}, []string{"orders", "orders-web-owner"}, "database binding"},
 	{[]string{"registry", "connection"}, []string{"web"}, "cluster connection"},
+	{[]string{"job"}, []string{"nightly"}, "job"},
 }
 
 func seededTags(tags map[string]string) *clienttest.Fake {
 	f := clienttest.New()
 	f.ClustersByName["web"] = &client.Cluster{Name: "web", Tags: maps.Clone(tags), Version: "1.36"}
+	f.JobsByName["nightly"] = &client.Job{Name: "nightly", Tags: maps.Clone(tags)}
 	f.DatabasesByName["orders"] = &client.Database{Name: "orders", Tags: maps.Clone(tags)}
 	f.RegistriesByName[client.RegistryName] = &client.Registry{Name: client.RegistryName, Tags: maps.Clone(tags)}
 	f.AppsByName["shop"] = &client.App{Name: "shop", Tags: maps.Clone(tags)}
@@ -69,7 +71,7 @@ func (target tagTarget) command(verb string, rest ...string) []string {
 // to an adapter's patch fails these tests even if the fake ignores that field.
 func tagPatchBodies(t *testing.T, f *clienttest.Fake) []map[string]json.RawMessage {
 	t.Helper()
-	return tagRequestBodies(t, f.ClusterPatches, f.DatabasePatches, f.RegistryPatches, f.AppPatches, f.AppEnvironmentPatches, f.SecretPatches, f.BindingPatches, f.RegistryBindingPatches)
+	return tagRequestBodies(t, f.ClusterPatches, f.JobPatches, f.DatabasePatches, f.RegistryPatches, f.AppPatches, f.AppEnvironmentPatches, f.SecretPatches, f.BindingPatches, f.RegistryBindingPatches)
 }
 func tagRequestBodies(t *testing.T, collections ...any) []map[string]json.RawMessage {
 	t.Helper()
@@ -330,6 +332,7 @@ func TestTagCreateFlagsReachEveryRequest(t *testing.T) {
 		{"cluster", []string{"cluster", "create", "web", "--cpu-limit", "2", "--memory-limit", "8Gi", "--storage-limit", "50Gi", "--wait=false"}},
 		{"database", []string{"database", "create", "orders", "--cpu", "250m", "--memory", "512Mi", "--storage", "5Gi", "--wait=false"}},
 		{"registry", []string{"registry", "create", "--wait=false"}},
+		{"job", []string{"job", "create", "nightly", "--cluster", "prod", "--namespace", "reports", "--image", image, "--wait=false"}},
 		{"app", []string{"app", "create", "shop"}},
 		{"app environment", []string{"app", "env", "create", "shop", "prod", "--cluster", "web", "--image", image, "--port", "8080", "--wait=false"}},
 		{"secret", []string{"secret", "create", "credentials", "--path", "apps/shop", "--wait=false"}},
@@ -359,7 +362,7 @@ func TestTagCreateFlagsReachEveryRequest(t *testing.T) {
 				if err != nil {
 					t.Fatalf("err=%v stderr=%s", err, stderr)
 				}
-				bodies := tagRequestBodies(t, fake.ClusterCreates, fake.DatabaseCreates, fake.RegistryCreates, fake.AppCreates, fake.AppEnvironmentCreates, fake.SecretCreates, fake.BindingCreates, fake.RegistryBindingCreates)
+				bodies := tagRequestBodies(t, fake.ClusterCreates, fake.JobCreates, fake.DatabaseCreates, fake.RegistryCreates, fake.AppCreates, fake.AppEnvironmentCreates, fake.SecretCreates, fake.BindingCreates, fake.RegistryBindingCreates)
 				if len(bodies) != 1 || string(bodies[0]["tags"]) != `{"cost-centre":"","expr":"a=b","team":"payments,api"}` {
 					t.Fatalf("requests=%v", bodies)
 				}

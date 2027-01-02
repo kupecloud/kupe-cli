@@ -64,8 +64,13 @@ Commands in this document map one-to-one to endpoints in [kupe-api/api/swagger.j
 | `PATCH /api/v1/tenants/{tenant}/apps/{app}/environments/{env}` | `kupe app deploy` | v1 |
 | `POST /api/v1/tenants/{tenant}/apps/{app}/environments/{env}/retry` | `kupe app retry` | v1 |
 | `GET /api/v1/tenants/{tenant}/apps/{app}/environments/{env}/releases` | `kupe app releases` (also used by `wait`) | v1 |
-| `POST /api/v1/tenants/{tenant}/app-images/resolve` | `kupe app image resolve` (also used by `deploy`) | v1 |
+| `POST /api/v1/tenants/{tenant}/app-images/resolve` | `kupe app image resolve` (also used by `deploy`, `kupe job create` and `kupe job update`) | v1 |
 | `POST /api/v1/tenants/{tenant}/app-deploys/without-image` | `kupe app deploy` with no `--image` (best-effort report) | v1 |
+| `GET /api/v1/tenants/{tenant}/jobs` | `kupe job list` | v1 |
+| `POST /api/v1/tenants/{tenant}/jobs` | `kupe job create` | v1 |
+| `GET /api/v1/tenants/{tenant}/jobs/{job}` | `kupe job get`, `kupe job wait` and reads before guarded updates | v1 |
+| `PATCH /api/v1/tenants/{tenant}/jobs/{job}` | `kupe job update`, `pause`, `resume`, `tag` | v1 |
+| `DELETE /api/v1/tenants/{tenant}/jobs/{job}` | `kupe job delete` | v1 |
 | `GET /api/v1/tenants/{tenant}/databases` | `kupe database list` | v1 |
 | `POST /api/v1/tenants/{tenant}/databases` | `kupe database create` | v1 |
 | `GET /api/v1/tenants/{tenant}/databases/{name}` | `kupe database get` (also `kupe database wait`) | v1 |
@@ -1378,6 +1383,69 @@ including a rolling-hour image-resolution budget delay; invalid headers are omit
 
 ---
 
+## `kupe job` — Jobs
+
+Create a job to run one container on a cluster. Read its logs with kubectl
+or in the console.
+
+```sh
+kupe job create nightly-report --cluster prod --namespace reports \
+  --image registry.example/report:1.4 --command bin/report \
+  --set-env MODE=full --secret-env DATABASE_URL=reports-db:uri \
+  --schedule "0 2 * * *" --time-zone Europe/London --tag team=data
+kupe job list --phase ready --tag team=data
+kupe job get nightly-report
+```
+
+`list` filters by tag and by phase (`pending`, `ready`, `failed` or
+`terminating`). `get NAME` shows the Ready condition's message. The
+[output guide](./output.md) lists the columns and explains where variable
+values appear.
+
+### Create and update
+
+`create NAME` requires `--cluster`, `--namespace` and `--image`. The CLI
+resolves an image tag to a digest and prints it on stderr. The image must
+run as a numbered non-root user. A digest is not checked for this.
+
+`update NAME` reads the current job and sends only the requested fields.
+If another writer changes the job, the CLI reads it again and retries once.
+Changes apply to future runs.
+
+| Flags | Effect |
+| --- | --- |
+| `--command VALUE`, `--arg VALUE` | Repeat each flag in order to replace the whole list. Use `--no-command` or `--no-args` to clear it. |
+| `--set-env NAME=VALUE`, `--secret-env VAR=SECRET:KEY` | Set variables by name. Repeat for more variables. The Secret must be in the job's namespace. Remove a variable with `--unset-env NAME`. |
+| `--service-account NAME` | Run as a ServiceAccount you created in the job's namespace. Anyone who can start the job, including a run-jobs API key holder, starts it with this access. Use `--no-service-account` for no cluster access. |
+| `--cpu`, `--memory`, `--cpu-limit`, `--memory-limit` | Set resource requests and limits. An update keeps the other quantities. |
+| `--timeout DURATION`, `--retries N` | Limit each run to a whole number of seconds from 1m to 24h. Allow 0 to 3 retries. |
+| `--allow-run-input` | Let a caller supply input for a run. Use `--allow-run-input=false` to turn it off. |
+| `--schedule CRON`, `--time-zone ZONE`, `--paused` | Set a schedule. The zone and paused flags require `--schedule`. Updating the cron expression keeps the current zone and paused state unless you change them. Use `--no-schedule` to remove it. |
+
+A job can be Ready while its ServiceAccount is missing. Its runs then
+fail after five minutes. Check the account exists and has the permissions
+the job needs.
+
+Create and update wait up to 10 minutes for the returned generation to
+reach Ready. Use `--wait=false` to return after acceptance or
+`--wait-timeout` to change the deadline. A failed apply exits 1 with the
+Ready condition's message. A timeout exits 8.
+
+### Pause, resume, wait and delete
+
+`pause NAME` and `resume NAME` change only the paused state. Both require
+a schedule and succeed if the job is already in the requested state.
+A run due in the last five minutes may start on resume. Older runs stay
+skipped. When jobs are switched off, you can still list, pause and delete
+jobs. A refused create exits 4.
+
+`wait NAME` waits for Ready. Use `--for deleted` to wait for removal.
+The deadline is 30 minutes and `--timeout` sets a different one.
+
+`delete NAME` asks for confirmation and waits for removal. Use `--yes`
+for automation, `--wait=false` to return early or `--wait-timeout` to
+change the 10-minute deadline.
+
 ## `kupe database` — Databases
 
 `kupe database tag set|remove|clear` edits user tags; see [tag commands](#tag-commands).
@@ -2586,7 +2654,7 @@ tenant name (mismatch or missing → exit `2`, no request made).
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--confirm NAME` | required | Tenant name, typed out. Must equal the context's tenant. |
-| `--cascade` | off | Delete every cluster in the tenant first, then the registry with every image in it (the API turns its deletion protection off). Without it a tenant that still has clusters or a registry is refused (`409 clusters_exist`, `409 registries_exist`). The clusters that will go are listed on stderr (from `GET /clusters`) before the request, and the registry with its image count and stored size (from `GET /registries`). Deletion stops at the first step that fails, such as a cluster an app environment still uses, and what was deleted before it stays deleted, so delete apps first; run the command again to finish. `--cascade` never deletes databases. |
+| `--cascade` | off | Delete every cluster in the tenant first, then the registry with every image in it (the API turns its deletion protection off). Without it a tenant that still has clusters or a registry is refused (`409 clusters_exist`, `409 registries_exist`). The clusters that will go are listed on stderr (from `GET /clusters`) before the request, and the registry with its image count and stored size (from `GET /registries`). Deletion stops at the first step that fails, such as a cluster an app environment still uses, and what was deleted before it stays deleted, so delete apps first; run the command again to finish. `--cascade` never deletes jobs or databases. |
 | `--wait` | off | Poll `GET /api/v1/tenants/{tenant}` until it returns `404`. |
 | `--wait-timeout DURATION` | `30m` | Give up waiting after this long. Exits `8`. |
 
@@ -2608,7 +2676,7 @@ Deleting tenant "acme" will:
       prod (Running)
       staging (Running)
   - Stop at the first cluster an app environment still uses. Clusters deleted before it stay deleted, so delete your apps first (kupe app list).
-  - Not delete databases: --cascade never does, and the tenant is refused while it has any.
+  - Leave jobs and databases in place. Delete them before deleting the tenant.
   - Delete the registry and every image in it (12 images, 1.5 GiB), which cannot be restored afterwards.
   - Delete 1 manual database backup(s), which cannot be restored afterwards:
       orders-db-before-migration (orders-db, completed 2026-10-30T14:17:00Z, 1.5 GiB)
@@ -2616,6 +2684,8 @@ Deleting tenant "acme" will:
 tenant/acme terminating
 ```
 
+A tenant that still has jobs is refused with or without `--cascade`
+(`409 jobs_exist`). Use `kupe job list` and `kupe job delete NAME` first.
 A tenant that still has databases is refused with or without `--cascade`
 (`409 databases_exist`). Delete each database first: `kupe db list`, then
 `kupe db update NAME --deletion-protection=false` and `kupe db delete NAME`.
@@ -2637,6 +2707,7 @@ can take up to 72 hours, so `--wait` is usually only useful with a generous
 **Exit codes:** `0` accepted (with `--wait`: gone), `2` missing/mismatched
 `--confirm` (or `400` from the API), `3` API-key context or `403 owner_required`,
 `4` tenant not found, `5` on `409 clusters_exist` (hint: `--cascade`),
+`409 jobs_exist` (hint: delete each job first),
 `409 databases_exist` (hint: delete each database first),
 `409 registries_exist` (hint: `--cascade`, or delete the registry first) or
 `409 already_terminating`, `6` on `429` (one request per minute), `8` `--wait`
@@ -2766,17 +2837,18 @@ for the request itself.
 
 ```
 $ kupe plan list
-NAME     DISPLAY  MAX-CLUSTERS  MAX-DATABASES  MAX-REGISTRY-STORAGE  POOL
-starter  Starter  2             1              -                     -
-pro      Pro      5             5              5Gi                   CPU=8 MEM=32 STORAGE=200
+NAME     DISPLAY  MAX-CLUSTERS  MAX-DATABASES  MAX-JOBS  MAX-REGISTRY-STORAGE  POOL
+starter  Starter  2             1              10        -                     -
+pro      Pro      5             5              50        5Gi                   CPU=8 MEM=32 STORAGE=200
 ```
 
 `-o wide` adds `METRICS-SERIES` and `LOG-GB` from the observability pool.
 
-`0` under `MAX-CLUSTERS`, `MAX-DATABASES` or `MAX-REGISTRY-STORAGE` means
+`0` under `MAX-CLUSTERS`, `MAX-DATABASES`, `MAX-JOBS` or `MAX-REGISTRY-STORAGE` means
 the plan sets no limit. `-` under `MAX-DATABASES` means the server did not
 report a database limit for the plan; json and yaml output leave the field
-out in that case. `MAX-REGISTRY-STORAGE` is the most a tenant's registry may
+out in that case. `MAX-JOBS` shows the plan's job limit or `-` when the server omits it.
+`MAX-REGISTRY-STORAGE` is the most a tenant's registry may
 store, in binary units (`5Gi`); `-` there means the server reported no
 registry allowance (the plan includes no registry), and json and yaml output
 leave `registry` out.
@@ -2789,6 +2861,7 @@ Name:                  pro
 Display Name:          Pro
 Max Clusters:          5
 Max Databases:         5
+Max Jobs:              50
 Max Registry Storage:  5Gi
 Resource Pool:         CPU=8 MEM=32 STORAGE=200
 Active Series:         50000
@@ -2835,7 +2908,7 @@ These commands are not in v1 and will land in later phases:
 ### Tag filters on resource lists
 
 `--tag key` (presence) and `--tag key=value` (exact value) are repeatable on
-`cluster list`, `database list`, `registry list`, `app list`, `app env list`,
+`cluster list`, `database list`, `job list`, `registry list`, `app list`, `app env list`,
 `secret list`, `database binding list NAME` and `registry connection list`.
 Each predicate is passed to the API unchanged, including commas and additional
 `=` characters in values. Up to ten predicates combine with AND and match
@@ -2852,6 +2925,7 @@ including its `Tags:` row in the default detail view:
 | --- | --- | --- |
 | `kupe cluster tag` | `NAME` | `kupe cluster tag set web --tag team=payments --tag cost-centre=` |
 | `kupe database tag` | `NAME` | `kupe database tag remove orders team` |
+| `kupe job tag` | `NAME` | `kupe job tag set nightly-report --tag team=data` |
 | `kupe registry tag` | None (the tenant's single registry) | `kupe registry tag clear` |
 | `kupe app tag` | `NAME` | `kupe app tag set shop --tag team=payments` |
 | `kupe app env tag` | `APP ENV` | `kupe app env tag set shop prod --tag team=payments` |
@@ -2895,6 +2969,7 @@ trigger deployment or restart. Admission remains authoritative for validation.
 | --- | --- |
 | `kupe cluster create NAME` | cluster |
 | `kupe database create NAME` | database |
+| `kupe job create NAME` | job |
 | `kupe registry create` | registry |
 | `kupe app create NAME` | app |
 | `kupe app env create APP ENV` | app environment |

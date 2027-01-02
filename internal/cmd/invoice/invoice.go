@@ -18,8 +18,8 @@ func NewCmd(f *cli.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "invoice",
 		Short: "List and inspect tenant invoices",
-		Long: `Read-only access to the tenant's billing history. Invoices are billed in
-arrears: a period's usage lands on one invoice once the period closes.
+		Long: `Read-only access to the tenant's billing history. You get one invoice after
+each billing period ends, covering that period's usage.
 Names are server-controlled: usually
 "{tenant}-{YYYYMMDD}" (period start date, e.g. "acme-20260301"), but
 variants exist: a final invoice issued on cancellation or deletion

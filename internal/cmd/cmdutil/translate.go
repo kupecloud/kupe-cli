@@ -13,17 +13,34 @@ import (
 // SafeRequestCause keeps the original error and request ID while hiding
 // the response body and transport details from the user.
 func SafeRequestCause(err error) error {
-	return &safeRequestCause{cause: err}
+	return SafeRequestError("request failed", err)
 }
 
-type safeRequestCause struct{ cause error }
+// SafeRequestError shows the supplied message and request ID while retaining
+// the underlying error for classification.
+func SafeRequestError(message string, err error) error {
+	return &safeRequestCause{message: message, cause: err}
+}
+
+type safeRequestCause struct {
+	message string
+	cause   error
+}
 
 func (e *safeRequestCause) Error() string {
 	var api *client.APIError
-	if errors.As(e.cause, &api) && api.RequestID != "" {
-		return "request failed (request-id: " + api.RequestID + ")"
+	var response *client.ResponseError
+	var id string
+	switch {
+	case errors.As(e.cause, &api):
+		id = api.RequestID
+	case errors.As(e.cause, &response):
+		id = response.RequestID
 	}
-	return "request failed"
+	if id != "" {
+		return e.message + " (request-id: " + id + ")"
+	}
+	return e.message
 }
 func (e *safeRequestCause) Unwrap() error { return e.cause }
 

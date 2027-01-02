@@ -23,6 +23,13 @@ const maxRunInput = 4096
 
 var validRunKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
+func validateRunArgs(_ *cobra.Command, args []string) error {
+	if err := client.ValidateJobRunPath(args[0], args[1:]...); err != nil {
+		return cli.Wrap(cli.ExitMisuse, "", err)
+	}
+	return nil
+}
+
 func newRunCmd(f *cli.Factory) *cobra.Command {
 	var input, file, key, output string
 	var wait bool
@@ -32,7 +39,7 @@ func newRunCmd(f *cli.Factory) *cobra.Command {
 		Short: "Start a job run",
 		Long: `Start a run and print its ID. Use --wait to print the result when it finishes.
 Anyone who can read runs can see the input and result. Keep secrets out of both.`,
-		Args: cobra.ExactArgs(1),
+		Args: cobra.MatchAll(cobra.ExactArgs(1), validateRunArgs),
 		Example: `  kupe job run nightly-report --idempotency-key deploy-481
   kupe job run nightly-report --wait --input-file -`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -193,23 +200,6 @@ func runRequestError(err error, job string) error {
 	return cmdutil.TranslateCommon("job", job, err)
 }
 
-// Keep the cause for callers, but only expose the recovery message and the
-// request ID. A failed request can include tenant input in its response.
-type runFailure struct {
-	message string
-	cause   error
-}
-
-func (e *runFailure) Error() string {
-	var api *client.APIError
-	if errors.As(e.cause, &api) && api.RequestID != "" {
-		return e.message + " (request-id: " + api.RequestID + ")"
-	}
-	return e.message
-}
-
-func (e *runFailure) Unwrap() error { return e.cause }
-
 func runUnavailable(message string, err error) *cli.Error {
-	return cli.Wrap(cli.ExitUnavailable, "", &runFailure{message: message, cause: err})
+	return cli.Wrap(cli.ExitUnavailable, "", cmdutil.SafeRequestError(message, err))
 }

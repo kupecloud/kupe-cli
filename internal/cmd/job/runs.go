@@ -18,7 +18,7 @@ func newRunsCmd(f *cli.Factory) *cobra.Command {
 		Use:   "runs NAME [RUN]",
 		Short: "List job runs or show one run",
 		Long:  runsHelp,
-		Args:  cobra.RangeArgs(1, 2),
+		Args:  cobra.MatchAll(cobra.RangeArgs(1, 2), validateRunArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := printer.Resolve(f, output)
 			if err != nil {

@@ -30,6 +30,26 @@ func (e *RequestNotSentError) Error() string { return e.Err.Error() }
 // Unwrap preserves the setup cause for errors.Is/As and normal exit handling.
 func (e *RequestNotSentError) Unwrap() error { return e.Err }
 
+// ResponseError identifies a reply that could not be read, decoded or
+// validated. It carries the request ID without implying an API refusal.
+type ResponseError struct {
+	RequestID string
+	Err       error
+}
+
+func (e *ResponseError) Error() string {
+	return fmt.Sprintf("%v (request-id: %s)", e.Err, e.RequestID)
+}
+
+func (e *ResponseError) Unwrap() error { return e.Err }
+
+func withRequestID(id string, err error) error {
+	if id == "" || err == nil {
+		return err
+	}
+	return &ResponseError{RequestID: id, Err: err}
+}
+
 // errorEnvelope matches both kupe-api error body shapes:
 //
 //  1. Legacy:     {"error": "human message"}

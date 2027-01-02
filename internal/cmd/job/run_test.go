@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -202,6 +203,10 @@ func TestRun_UncertainStart(t *testing.T) {
 			var count atomic.Int32
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				count.Add(1)
+				body, err := io.ReadAll(r.Body)
+				if err != nil || string(body) != "{}" {
+					t.Errorf("body = %q, err = %v", body, err)
+				}
 				if r.Method != "POST" || r.URL.Path != runPath || r.Header.Get("Idempotency-Key") != "deploy-481" {
 					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 				}
@@ -226,6 +231,104 @@ func TestRun_UncertainStart(t *testing.T) {
 			if out != "" || cli.ExitCode(err) != 7 || count.Load() != 1 || err.Error() != "the run may have started" ||
 				hint(err) != "check kupe job runs nightly-report, or use --idempotency-key so that a retry is safe" {
 				t.Fatalf("out = %q err = %v, hint = %q, calls = %d", out, err, hint(err), count.Load())
+			}
+		})
+	}
+}
+
+func TestRun_LimiterReplay(t *testing.T) {
+	for _, tc := range []struct {
+		name, key     string
+		partial, drop bool
+		calls         int32
+		exit          int
+	}{
+		{"partial", "", true, false, 1, 7},
+		{"dropped retry", "deploy-481", false, true, 2, 7},
+		{"accepted retry", "deploy-481", false, false, 2, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil || string(body) != `{"input":"full"}` || r.Header.Get("Idempotency-Key") != tc.key {
+					t.Errorf("request = %q, key = %q, err = %v", body, r.Header.Get("Idempotency-Key"), err)
+				}
+				switch calls.Add(1) {
+				case 1:
+					w.Header().Set("Retry-After", "1")
+					if tc.partial {
+						w.Header().Set("Content-Length", "200")
+					}
+					w.WriteHeader(429)
+					fmt.Fprint(w, "{")
+					return
+				case 2:
+					if tc.drop {
+						conn, _, err := http.NewResponseController(w).Hijack()
+						if err != nil {
+							t.Error(err)
+							return
+						}
+						_ = conn.Close()
+						return
+					}
+				}
+				fmt.Fprintf(w, `{"id":%q,"job":"nightly-report","status":{"state":"Pending"}}`, runID)
+			}))
+			defer srv.Close()
+			args := []string{"run", "nightly-report", "--input", "full"}
+			if tc.key != "" {
+				args = append(args, "--idempotency-key", tc.key)
+			}
+			out, _, err := run(factoryWith(t, client.New(srv.URL, "acme", "test", "test")), args...)
+			if calls.Load() != tc.calls || cli.ExitCode(err) != tc.exit ||
+				(tc.exit == 7 && (out != "" || err.Error() != "the run may have started")) ||
+				(tc.exit == 0 && out != runID+"\n") {
+				t.Fatalf("calls = %d, out = %q, err = %v", calls.Load(), out, err)
+			}
+		})
+	}
+}
+
+func TestRun_IncompleteResponses(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		status  int
+		body    string
+		partial bool
+	}{
+		{"truncated start", []string{"run", "nightly-report"}, 201, "private", true},
+		{"truncated failure", []string{"run", "nightly-report"}, 502, "private", true},
+		{"malformed start", []string{"run", "nightly-report"}, 201, `{"input":"private"`, false},
+		{"missing id", []string{"run", "nightly-report"}, 201, `{}`, false},
+		{"missing state", []string{"run", "nightly-report"}, 201, `{"id":"` + runID + `","job":"nightly-report"}`, false},
+		{"wrong job", []string{"run", "nightly-report"}, 201, `{"id":"` + runID + `","job":"other","status":{"state":"Pending"}}`, false},
+		{"empty cancel", []string{"cancel", "nightly-report", runID}, 202, "", false},
+		{"partial cancel refusal", []string{"cancel", "nightly-report", runID}, 429, "private", true},
+		{"null get", []string{"runs", "nightly-report", runID}, 200, "null", false},
+		{"wrong id", []string{"runs", "nightly-report", runID}, 200, `{"id":"run-0000000000000000","job":"nightly-report","status":{"state":"Failed","result":"private"}}`, false},
+		{"missing list", []string{"runs", "nightly-report"}, 200, `{}`, false},
+		{"null list", []string{"runs", "nightly-report"}, 200, `{"items":null}`, false},
+		{"invalid member", []string{"runs", "nightly-report"}, 200, `{"items":[null]}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("X-Request-Id", "req-probe")
+				if tc.partial {
+					w.Header().Set("Content-Length", "200")
+				}
+				w.WriteHeader(tc.status)
+				fmt.Fprint(w, tc.body)
+			}))
+			defer srv.Close()
+			out, _, err := run(factoryWith(t, client.New(srv.URL, "acme", "test", "test")), tc.args...)
+			var response *client.ResponseError
+			if out != "" || cli.ExitCode(err) != 7 || strings.Count(err.Error(), "req-probe") != 1 ||
+				!errors.As(err, &response) || response.RequestID != "req-probe" ||
+				strings.Contains(err.Error(), "private") || client.IsAPIError(err) || (tc.partial && !errors.Is(err, io.ErrUnexpectedEOF)) {
+				t.Fatalf("out = %q, err = %v", out, err)
 			}
 		})
 	}
@@ -267,21 +370,21 @@ func TestRun_ScopedRoutes(t *testing.T) {
 				t.Errorf("input = %q, err = %v", req.Input, err)
 			}
 			w.WriteHeader(http.StatusCreated)
-			fmt.Fprintf(w, `{"id":%q,"status":{"state":"Pending"}}`, runID)
+			fmt.Fprintf(w, `{"id":%q,"job":"nightly-report","status":{"state":"Pending"}}`, runID)
 		case "GET " + runPath + "/" + runID:
 			if n := polls.Add(1); n <= 3 {
 				w.WriteHeader(http.StatusBadGateway)
 				return
 			} else if n == 4 {
-				fmt.Fprintf(w, `{"id":%q,"status":{"state":"Running"}}`, runID)
+				fmt.Fprintf(w, `{"id":%q,"job":"nightly-report","status":{"state":"Running"}}`, runID)
 				return
 			}
-			fmt.Fprintf(w, `{"id":%q,"status":{"state":"Succeeded"}}`, runID)
+			fmt.Fprintf(w, `{"id":%q,"job":"nightly-report","status":{"state":"Succeeded"}}`, runID)
 		case "GET " + runPath:
-			fmt.Fprintf(w, `{"items":[{"id":%q,"status":{"state":"Succeeded"}}]}`, runID)
+			fmt.Fprintf(w, `{"items":[{"id":%q,"job":"nightly-report","status":{"state":"Succeeded"}}]}`, runID)
 		case "POST " + runPath + "/" + runID + "/cancel":
 			w.WriteHeader(http.StatusAccepted)
-			fmt.Fprintf(w, `{"id":%q,"status":{"state":"Cancelled"}}`, runID)
+			fmt.Fprintf(w, `{"id":%q,"job":"nightly-report","status":{"state":"Cancelled"}}`, runID)
 		default:
 			forbidden.Add(1)
 			w.WriteHeader(http.StatusForbidden)

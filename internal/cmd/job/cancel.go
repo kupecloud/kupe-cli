@@ -15,7 +15,7 @@ func newCancelCmd(f *cli.Factory) *cobra.Command {
 		Use:   "cancel NAME RUN",
 		Short: "Cancel a job run",
 		Long:  "Only runs started through Kupe can be cancelled here. To stop a scheduled run, open it in the cluster in the console and delete it.",
-		Args:  cobra.ExactArgs(2),
+		Args:  cobra.MatchAll(cobra.ExactArgs(2), validateRunArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := printer.Resolve(f, output)
 			if err != nil {

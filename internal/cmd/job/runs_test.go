@@ -1,13 +1,71 @@
 package job
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
 	"github.com/kupecloud/kupe-cli/internal/client"
 	"github.com/kupecloud/kupe-cli/internal/client/clienttest"
 )
+
+func TestRuns_InvalidPaths(t *testing.T) {
+	var calls atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(403)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	api := client.New(srv.URL, "acme", "test", "test")
+	for _, name := range []string{"", ".", "..", "a--b", "a/b", "A", "-a", "a-", strings.Repeat("a", 41)} {
+		for _, args := range [][]string{{"run", "--", name}, {"runs", "--", name}, {"cancel", "--", name, runID}} {
+			if _, _, err := run(factoryWith(t, api), args...); cli.ExitCode(err) != 2 {
+				t.Errorf("%q: %v", args, err)
+			}
+		}
+	}
+	for _, id := range []string{"", ".", "..", "a/b", "run-123", "run-ABCDEF0123456789"} {
+		for _, verb := range []string{"runs", "cancel"} {
+			if _, _, err := run(factoryWith(t, api), verb, "nightly-report", id); cli.ExitCode(err) != 2 {
+				t.Errorf("%s %q: %v", verb, id, err)
+			}
+		}
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("requests = %d", calls.Load())
+	}
+}
+
+func TestRuns_RefuseRedirects(t *testing.T) {
+	var forbidden atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST " + runPath:
+			fmt.Fprintf(w, `{"id":%q,"job":"nightly-report","status":{"state":"Pending"}}`, runID)
+		case "GET " + runPath, "GET " + runPath + "/" + runID:
+			http.Redirect(w, r, strings.TrimSuffix(runPath, "/runs"), http.StatusFound)
+		default:
+			forbidden.Add(1)
+			w.WriteHeader(403)
+		}
+	}))
+	defer srv.Close()
+	api := client.New(srv.URL, "acme", "test", "test")
+	for _, args := range [][]string{{"runs", "nightly-report"}, {"runs", "nightly-report", runID}, {"run", "nightly-report", "--wait"}} {
+		if _, _, err := run(factoryWith(t, api), args...); client.StatusCode(err) != 302 {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	if forbidden.Load() != 0 {
+		t.Fatalf("redirected requests = %d", forbidden.Load())
+	}
+}
 
 func TestRuns_Empty(t *testing.T) {
 	for _, format := range []string{"table", "json"} {

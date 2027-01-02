@@ -2,11 +2,33 @@ package client
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sync/atomic"
 	"testing"
 )
+
+func TestJobRunEmptyList(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"items":[]}`)
+	})
+	items, err := c.ListJobRuns(t.Context(), "report")
+	if err != nil || items == nil || len(items) != 0 {
+		t.Fatalf("items = %#v, err = %v", items, err)
+	}
+}
+
+func TestJobRunInvalidPath(t *testing.T) {
+	c, _ := newTestClient(t, func(http.ResponseWriter, *http.Request) {
+		t.Error("unexpected request")
+	})
+	_, err := c.GetJobRun(t.Context(), "report", "..")
+	var setup *RequestNotSentError
+	if !errors.As(err, &setup) {
+		t.Fatalf("err = %v", err)
+	}
+}
 
 func TestJobRunRoutes(t *testing.T) {
 	const base = "/api/v1/tenants/acme/jobs/report/runs"

@@ -21,6 +21,7 @@ import (
 	configcmd "github.com/kupecloud/kupe-cli/internal/cmd/config"
 	databasecmd "github.com/kupecloud/kupe-cli/internal/cmd/database"
 	invoicecmd "github.com/kupecloud/kupe-cli/internal/cmd/invoice"
+	jobcmd "github.com/kupecloud/kupe-cli/internal/cmd/job"
 	membercmd "github.com/kupecloud/kupe-cli/internal/cmd/member"
 	plancmd "github.com/kupecloud/kupe-cli/internal/cmd/plan"
 	registrycmd "github.com/kupecloud/kupe-cli/internal/cmd/registry"
@@ -138,6 +139,7 @@ Full reference: https://docs.kupe.cloud/platform/kupe-cli/`,
 	root.AddCommand(apikeycmd.NewCmd(factory))
 	root.AddCommand(secretcmd.NewCmd(factory))
 	root.AddCommand(databasecmd.NewCmd(factory))
+	root.AddCommand(jobcmd.NewCmd(factory))
 	root.AddCommand(appcmd.NewCmd(factory))
 	root.AddCommand(registrycmd.NewCmd(factory))
 	root.AddCommand(runnamecmd.NewCmd(factory))

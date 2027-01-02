@@ -189,9 +189,14 @@ internal/
 
 ## Adding a managed service
 
-Clusters, databases and the registry share `cmdutil.Service` (`internal/cmd/cmdutil/service.go`), which builds
+Clusters, databases, jobs and the registry share `cmdutil.Service` (`internal/cmd/cmdutil/service.go`), which builds
 `list`, `get`, `wait` and `delete` from one descriptor; `create`, `update` and any other verbs are
 written per service on the same pieces (`WaitForPhase`, `WaitForConverged`, `Translate`, the printer).
+`Converge.Target` selects the phase that completes a write wait. Its empty value means
+`Running`. Jobs set it to `Ready` and use the Ready condition's generation on failure.
+A failed apply leaves the last successful generation in status. The condition lets the
+wait report the current failure and keep polling after a failure from an older generation.
+
 The cross-repo order of work is [Add a managed service](/operator/adding-a-managed-service). In this
 repository a service (example: `kupe cache`) adds:
 
@@ -209,7 +214,7 @@ It edits these shared files:
 | --- | --- |
 | `internal/client/interface.go`, `internal/client/resource.go` | One accessor (`Caches()`), built on the generic `newResource`. |
 | `internal/client/clienttest/fake.go`, `internal/client/clienttest/resource.go` | The fake's per-kind fields and maps, and its store. `var _ client.Interface = (*Fake)(nil)` fails to compile until the accessor exists. |
-| `internal/cmd/cmdutil/translate.go` | A refusal row for the service's switched-off code. The `databases_unavailable` and `registries_unavailable` rows each belong to one service; every other row is shared. |
+| `internal/cmd/cmdutil/translate.go` | Add a refusal row for the service's switched-off code, such as `jobs_unavailable`. The remaining rows apply across services. |
 | `internal/cmd/root.go` | `root.AddCommand(...)` for the new noun. |
 | `internal/cmd/cmdutil/wait.go`, `internal/cmd/cmdutil/service.go` | Only if the service has a phase the shared set lacks. |
 | `internal/client/tenant.go`, `internal/cmd/tenant/delete.go` | Only if kupe-api refuses tenant deletion while the service has instances. |

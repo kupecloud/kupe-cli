@@ -30,6 +30,26 @@ func (e *RequestNotSentError) Error() string { return e.Err.Error() }
 // Unwrap preserves the setup cause for errors.Is/As and normal exit handling.
 func (e *RequestNotSentError) Unwrap() error { return e.Err }
 
+// ResponseError identifies a reply that could not be read, decoded or
+// validated. It carries the request ID without implying an API refusal.
+type ResponseError struct {
+	RequestID string
+	Err       error
+}
+
+func (e *ResponseError) Error() string {
+	return fmt.Sprintf("%v (request-id: %s)", e.Err, e.RequestID)
+}
+
+func (e *ResponseError) Unwrap() error { return e.Err }
+
+func withRequestID(id string, err error) error {
+	if id == "" || err == nil {
+		return err
+	}
+	return &ResponseError{RequestID: id, Err: err}
+}
+
 // errorEnvelope matches both kupe-api error body shapes:
 //
 //  1. Legacy:     {"error": "human message"}
@@ -85,6 +105,13 @@ func (e *APIError) Body() []byte { return e.body }
 // have no group for or are not a member of (403). The usual cause is a
 // current context pointing at a different tenant.
 const CodeTenantAccessDenied = "tenant_access_denied"
+
+const (
+	CodeJobInputNotAllowed = "job_input_not_allowed"
+	CodeJobRunLimit        = "job_run_limit"
+	CodeJobRunKeyReused    = "job_run_key_reused"
+	CodeJobRunFinished     = "job_run_finished"
+)
 
 // ErrorCode returns the canonical error code carried by err's APIError,
 // lower-cased for case-insensitive comparison, or "" when err is not an

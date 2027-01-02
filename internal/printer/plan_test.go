@@ -41,6 +41,23 @@ func TestPlanColumns_DatabaseLimit(t *testing.T) {
 	}
 }
 
+func TestPlanColumns_JobLimit(t *testing.T) {
+	for _, tc := range []struct {
+		limit *int64
+		want  string
+	}{{nil, "-"}, {new(int64(0)), "0"}, {new(int64(10)), "10"}} {
+		plan := client.Plan{MaxDatabases: new(int64(5)), MaxJobs: tc.limit}
+		for _, col := range []Column{
+			columnNamed(t, PlanColumns(), "MAX-JOBS"),
+			columnNamed(t, PlanDetailColumns(), "Max Jobs"),
+		} {
+			if got := col.Get(plan); got != tc.want {
+				t.Errorf("%s = %q, want %q", col.Name, got, tc.want)
+			}
+		}
+	}
+}
+
 // TestPlanColumns_RegistryLimit pins the registry storage cap in both
 // plan views: the quantity as the server sends it, "0" (unlimited) as 0,
 // and "-" when the server reports no registry allowance.

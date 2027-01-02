@@ -10,6 +10,40 @@ import (
 	"github.com/kupecloud/kupe-cli/internal/client"
 )
 
+// SafeRequestCause keeps the original error and request ID while hiding
+// the response body and transport details from the user.
+func SafeRequestCause(err error) error {
+	return SafeRequestError("request failed", err)
+}
+
+// SafeRequestError shows the supplied message and request ID while retaining
+// the underlying error for classification.
+func SafeRequestError(message string, err error) error {
+	return &safeRequestCause{message: message, cause: err}
+}
+
+type safeRequestCause struct {
+	message string
+	cause   error
+}
+
+func (e *safeRequestCause) Error() string {
+	var api *client.APIError
+	var response *client.ResponseError
+	var id string
+	switch {
+	case errors.As(e.cause, &api):
+		id = api.RequestID
+	case errors.As(e.cause, &response):
+		id = response.RequestID
+	}
+	if id != "" {
+		return e.message + " (request-id: " + id + ")"
+	}
+	return e.message
+}
+func (e *safeRequestCause) Unwrap() error { return e.cause }
+
 // refusal is one refusal every managed service can get. kupe-api names it
 // with code; servers from before the codes send only the operator's
 // sentence, which phrase (lower-case) matches.
@@ -38,6 +72,14 @@ var refusals = []refusal{
 		fallback: func(noun, _ string) string { return noun + " creation is paused" },
 		hint: func(string, string) string {
 			return "retry later; status updates are posted at https://status.kupe.cloud"
+		},
+	},
+	{
+		code: client.JobCodeUnavailable, phrase: "jobs are not available on this platform", exit: cli.ExitNotFound,
+		fallback: func(string, string) string { return "jobs are not available on this platform" },
+		hint: func(string, string) string {
+			return "this is a platform setting, not an outage, so retrying will not help; " +
+				"existing jobs can still be listed, paused and deleted"
 		},
 	},
 	{

@@ -102,6 +102,13 @@ type Interface interface {
 	// PurgeVaultEntry permanently removes all versions, without replaying an uncertain write.
 	PurgeVaultEntry(ctx context.Context, path string, version int64) error
 
+	// Jobs is the tenant's job collection.
+	Jobs() ResourceAPI[Job, CreateJobRequest, PatchJobRequest]
+	StartJobRun(ctx context.Context, job string, req StartJobRunRequest, idempotencyKey string) (*JobRun, error)
+	ListJobRuns(ctx context.Context, job string) ([]JobRun, error)
+	GetJobRun(ctx context.Context, job, run string) (*JobRun, error)
+	CancelJobRun(ctx context.Context, job, run string) (*JobRun, error)
+
 	// Databases is the database collection (Delete is refused with 409
 	// DatabaseDeleteCodeProtected while deletion protection is on).
 	Databases() ResourceAPI[Database, CreateDatabaseRequest, PatchDatabaseRequest]

@@ -99,8 +99,8 @@ func (c *Client) GetTenant(ctx context.Context) (*Tenant, string, error) {
 // its registry (turning its deletion protection off) first; without it a
 // tenant that still has non-Terminating clusters or a registry is refused
 // with 409 clusters_exist or registries_exist. Cascade never deletes
-// databases: a tenant that has any is refused with 409 databases_exist
-// either way.
+// databases or jobs. A tenant with either is refused with 409
+// databases_exist or jobs_exist either way.
 type DeleteTenantRequest struct {
 	Confirm string `json:"confirm"`
 	Cascade bool   `json:"cascade,omitempty"`
@@ -118,6 +118,8 @@ const (
 	// TenantDeleteCodeDatabasesExist: 409 — the tenant still has databases.
 	// Cascade never deletes them, so this is returned with or without it.
 	TenantDeleteCodeDatabasesExist = "databases_exist"
+	// TenantDeleteCodeJobsExist: 409 — the tenant still has jobs.
+	TenantDeleteCodeJobsExist = "jobs_exist"
 	// TenantDeleteCodeRegistriesExist: 409 — the tenant still has a
 	// registry and no cascade.
 	TenantDeleteCodeRegistriesExist = "registries_exist"
@@ -129,7 +131,7 @@ const (
 // tenant carries status.phase=Terminating; GetTenant keeps reporting that
 // phase until the CR is gone, then 404s. Errors: 400 bad confirm (IsValidation),
 // 403 owner_required (IsForbidden), 404 (IsNotFound), 409 clusters_exist /
-// databases_exist / registries_exist / already_terminating (IsConflict +
+// databases_exist / jobs_exist / registries_exist / already_terminating (IsConflict +
 // ErrorCode), 429 (IsRateLimited).
 func (c *Client) DeleteTenant(ctx context.Context, req DeleteTenantRequest) (*Tenant, error) {
 	var t Tenant

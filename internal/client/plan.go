@@ -23,6 +23,8 @@ type Plan struct {
 	// MaxDatabases is the plan's database limit, 0 meaning unlimited; nil
 	// from a kupe-api that predates it or for a plan that does not set one.
 	MaxDatabases *int64 `json:"maxDatabases,omitempty" yaml:"maxDatabases,omitempty"`
+	// MaxJobs is the plan's job limit, 0 meaning unlimited. Older servers omit it.
+	MaxJobs *int64 `json:"maxJobs,omitempty" yaml:"maxJobs,omitempty"`
 	// Registry is the plan's container registry allowance; nil from a
 	// kupe-api that predates it or for a plan that includes no registry.
 	Registry *PlanRegistry `json:"registry,omitempty" yaml:"registry,omitempty"`

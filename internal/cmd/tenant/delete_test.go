@@ -135,7 +135,7 @@ func TestDeleteCascadeListsClustersAndSendsCascade(t *testing.T) {
 		t.Fatalf("delete --cascade: %v", err)
 	}
 	errOut := stderr(f)
-	for _, want := range []string{"2 cluster(s)", "prod", "staging", "Not delete databases"} {
+	for _, want := range []string{"2 cluster(s)", "prod", "staging", "Leave jobs and databases in place"} {
 		if !strings.Contains(errOut, want) {
 			t.Errorf("stderr missing %q:\n%s", want, errOut)
 		}
@@ -245,6 +245,8 @@ func TestDeleteErrorMapping(t *testing.T) {
 			"only the tenant owner (contactEmail) can delete the tenant (request-id: r1)", "kupe tenant get"},
 		{"409 clusters_exist", &client.APIError{StatusCode: 409, Code: "clusters_exist", Message: "tenant has active clusters: prod; delete them first or set cascade=true"}, cli.ExitConflict,
 			"tenant has active clusters: prod; delete them first or set cascade=true", "--cascade"},
+		{"409 jobs_exist", &client.APIError{StatusCode: 409, Code: client.TenantDeleteCodeJobsExist, Message: "tenant has jobs: nightly; delete them first (cascade does not delete jobs)"}, cli.ExitConflict,
+			"tenant has jobs: nightly; delete them first (cascade does not delete jobs)", "kupe job list\n  kupe job delete NAME"},
 		{"409 databases_exist", &client.APIError{StatusCode: 409, Code: "databases_exist", Message: "tenant has databases: orders; delete them first (cascade does not delete databases)"}, cli.ExitConflict,
 			"tenant has databases: orders; delete them first (cascade does not delete databases)", "kupe db list\n  kupe db update NAME --deletion-protection=false\n  kupe db delete NAME"},
 		{"409 registries_exist", &client.APIError{StatusCode: 409, Code: "registries_exist", Message: "tenant has a registry: registry; delete it first or set cascade=true (deleting a registry deletes every image in it)"}, cli.ExitConflict,
@@ -341,13 +343,13 @@ func TestDeleteWaitTerminalErrorSurfaces(t *testing.T) {
 	}
 }
 
-func TestDeleteHelpSaysCascadeNeverDeletesDatabases(t *testing.T) {
+func TestDeleteHelpSaysCascadeNeverDeletesJobsOrDatabases(t *testing.T) {
 	cmd := newDeleteCmd(oidcFactory(t, clienttest.New()))
-	if usage := cmd.Flag("cascade").Usage; !strings.Contains(usage, "never databases") {
-		t.Errorf("--cascade usage = %q; want it to say databases are never deleted", usage)
+	if usage := cmd.Flag("cascade").Usage; !strings.Contains(usage, "never jobs or databases") {
+		t.Errorf("--cascade usage = %q; want it to say jobs and databases are never deleted", usage)
 	}
-	if long := strings.Join(strings.Fields(cmd.Long), " "); !strings.Contains(long, "--cascade never deletes databases") {
-		t.Errorf("Long text should say --cascade never deletes databases:\n%s", cmd.Long)
+	if long := strings.Join(strings.Fields(cmd.Long), " "); !strings.Contains(long, "--cascade never deletes jobs or databases") {
+		t.Errorf("Long text should say --cascade never deletes jobs or databases:\n%s", cmd.Long)
 	}
 }
 

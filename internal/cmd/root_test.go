@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/kupecloud/kupe-cli/internal/cli"
+	"github.com/kupecloud/kupe-cli/internal/client/clienttest"
 )
 
 // runRoot executes the real command tree with args and returns what it
@@ -189,6 +190,11 @@ func TestValidationErrorsExitMisuse(t *testing.T) {
 			name:    "required flag on apikey create",
 			args:    []string{"apikey", "create"},
 			wantMsg: `required flag(s) "name" not set`,
+		},
+		{
+			name:    "required image on job create",
+			args:    []string{"job", "create", "nightly", "--cluster", "prod", "--namespace", "reports"},
+			wantMsg: `required flag(s) "image" not set`,
 		},
 		{
 			name:    "required flag on member update",
@@ -409,4 +415,19 @@ func TestNoPricingInHelpText(t *testing.T) {
 		}
 	}
 	walk(root)
+}
+
+func TestJobUpdateNeedsSettingsDespiteGlobalFlags(t *testing.T) {
+	for _, flags := range [][]string{
+		{"--quiet"},
+		{"--tenant", "acme", "--wait=false"},
+		{"--verbose", "--no-color", "-o", "json", "--wait-timeout", "1m"},
+	} {
+		fake := clienttest.New()
+		args := append([]string{"job", "update", "report"}, flags...)
+		out, stderr, err := runTagCommand(t, fake, args...)
+		if cli.ExitCode(err) != cli.ExitMisuse || !strings.Contains(stderr, "Error: nothing to update") || out != "" || len(fake.Calls) != 0 {
+			t.Errorf("flags=%v err=%v stdout=%q stderr=%q calls=%v", flags, err, out, stderr, fake.Calls)
+		}
+	}
 }

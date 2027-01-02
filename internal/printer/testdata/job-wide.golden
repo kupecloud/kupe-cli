@@ -1,0 +1,3 @@
+NAME            CLUSTER  NAMESPACE  SCHEDULE            PHASE   AGE  IMAGE                                                                                            SERVICE ACCOUNT
+nightly-report  prod     reports    0 2 * * * (paused)  Ready   0s   registry.example/report@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  report-reader
+load-prices     prod     reports    -                   Failed  0s   registry.example/report@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  No cluster access

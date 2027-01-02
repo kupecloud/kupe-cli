@@ -15,6 +15,7 @@ func PlanColumns() Columns {
 		}},
 		{Name: "MAX-CLUSTERS", Get: func(v any) string { return fmtInt(plan(v).MaxClusters) }},
 		{Name: "MAX-DATABASES", Get: func(v any) string { return fmtLimit(plan(v).MaxDatabases) }},
+		{Name: "MAX-JOBS", Get: func(v any) string { return fmtLimit(plan(v).MaxJobs) }},
 		{Name: "MAX-REGISTRY-STORAGE", Get: func(v any) string { return fmtRegistryLimit(plan(v).Registry) }},
 		{Name: "POOL", Get: func(v any) string { return formatPool(plan(v).ResourcePool) }},
 		{Name: "METRICS-SERIES", Wide: true, Get: func(v any) string {
@@ -45,6 +46,7 @@ func PlanDetailColumns() Columns {
 		}},
 		{Name: "Max Clusters", Get: func(v any) string { return fmtInt(plan(v).MaxClusters) }},
 		{Name: "Max Databases", Get: func(v any) string { return fmtLimit(plan(v).MaxDatabases) }},
+		{Name: "Max Jobs", Get: func(v any) string { return fmtLimit(plan(v).MaxJobs) }},
 		{Name: "Max Registry Storage", Get: func(v any) string { return fmtRegistryLimit(plan(v).Registry) }},
 		{Name: "Resource Pool", Get: func(v any) string { return formatPool(plan(v).ResourcePool) }},
 		{Name: "Active Series", Get: func(v any) string {

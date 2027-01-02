@@ -17,7 +17,7 @@ func FormatTags(user, platform map[string]string) string {
 		}
 		slices.Sort(keys)
 		for _, key := range keys {
-			pairs = append(pairs, quoteTagControl(key)+"="+quoteTagControl(tags[key])+suffix)
+			pairs = append(pairs, quoteControl(key)+"="+quoteControl(tags[key])+suffix)
 		}
 	}
 	appendTags(user, "")
@@ -28,7 +28,7 @@ func FormatTags(user, platform map[string]string) string {
 	return strings.Join(pairs, ", ")
 }
 
-func quoteTagControl(s string) string {
+func quoteControl(s string) string {
 	if strings.ContainsFunc(s, unicode.IsControl) {
 		return fmt.Sprintf("%q", s)
 	}

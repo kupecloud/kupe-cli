@@ -38,6 +38,7 @@ Copy these files from [terraform-provider-kupe/internal/client/](https://github.
 | `cluster_kubeconfig.go` | `GetClusterKubeconfig` for the endpoint/CA envelope. |
 | `cluster_rmw.go` | `UpdateClusterRMW` and contention handling. |
 | `apikey.go` | APIKey types + CRUD. |
+| `job_run.go` | Start, list, get and cancel job runs. |
 | `secret.go` | Managed secret types + CRUD + RMW helper. |
 | `member.go` | Tenant member list/add/update/remove. |
 | `invoice.go` | Invoice list/get. |
@@ -135,6 +136,19 @@ Create/update operations are **not** retried automatically, even on `503`. A suc
 - POST, PATCH, PUT → do not retry; surface the error.
 
 This matches Kubernetes client-go behavior and the gh/fly convention.
+
+### Job runs
+
+`StartJobRun` sends `POST /jobs/{job}/runs` under the tenant path, with
+`{"input":"..."}` or `{}` for empty input. A non-empty key sets the
+`Idempotency-Key` header on that request only. The API returns 201 for a
+new run or 200 on replay with the same input. A different input returns
+409. The client does not replay an uncertain start, even with a key.
+The normal 429 retry keeps the same body and key.
+
+`ListJobRuns` reads the collection, `GetJobRun` reads a single run and
+`CancelJobRun` posts to that run's `/cancel` path. These calls work with
+a run-only key and need no lookup of the job definition.
 
 ## Rate limiting (429)
 

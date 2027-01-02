@@ -131,9 +131,11 @@ func (c *Client) requestWithETag(ctx context.Context, method, path, etag string,
 // requestOptions keeps destructive subresources from inheriting ordinary
 // DELETE retries. A limiter refusal (429) still permits one safe retry.
 type requestOptions struct {
-	ifNoneMatch string
-	noReplay    bool
-	noRedirect  bool
+	ifNoneMatch      string
+	idempotencyKey   string
+	noReplay         bool
+	noRedirect       bool
+	validateResponse func() error
 }
 
 func (c *Client) requestWithOptions(ctx context.Context, method, path, etag string, body, result any, opts requestOptions) (string, error) {
@@ -209,7 +211,12 @@ func (c *Client) requestWithOptions(ctx context.Context, method, path, etag stri
 	respETag := resp.Header.Get("ETag")
 	if result != nil && len(respBody) > 0 {
 		if err := json.Unmarshal(respBody, result); err != nil {
-			return "", fmt.Errorf("decoding response: %w", err)
+			return "", withRequestID(requestID, fmt.Errorf("decoding response: %w", err))
+		}
+	}
+	if opts.validateResponse != nil {
+		if err := opts.validateResponse(); err != nil {
+			return "", withRequestID(requestID, err)
 		}
 	}
 	return respETag, nil
@@ -332,6 +339,9 @@ func (c *Client) doWithRetry(ctx context.Context, method, path, etag string, bod
 	// a zero-value result that would masquerade as an empty-but-successful
 	// response (MEDIUM-1).
 	if lastErr != nil {
+		if lastResp != nil {
+			lastErr = withRequestID(lastResp.Header.Get("X-Request-Id"), lastErr)
+		}
 		return nil, nil, fmt.Errorf("executing request: %w", lastErr)
 	}
 	return lastResp, lastBody, nil
@@ -381,6 +391,14 @@ func (c *Client) newRequest(ctx context.Context, method, path, etag string, body
 	}
 	if len(options) > 0 && options[0].ifNoneMatch != "" {
 		req.Header.Set("If-None-Match", options[0].ifNoneMatch)
+	}
+	if len(options) > 0 && options[0].idempotencyKey != "" {
+		req.Header.Set("Idempotency-Key", options[0].idempotencyKey)
+		// The key makes net/http eligible to replay a POST on a reused
+		// connection. Only our explicit 429 retry may rebuild the body.
+		if options[0].noReplay {
+			req.GetBody = nil
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, &RequestNotSentError{Err: err}

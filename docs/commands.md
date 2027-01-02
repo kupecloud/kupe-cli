@@ -2707,8 +2707,8 @@ Backed by the signup service's `DELETE /users/me` with body
 
 ## `kupe invoice` — Billing history
 
-Read-only access to invoices. Billing is in arrears: a period's usage lands
-on one invoice once the period closes.
+Read-only access to invoices. You get one invoice after each billing period
+ends, covering that period's usage.
 Invoice names are server-controlled, usually `<tenant>-<YYYYMMDD>` for the
 period start, but variants exist: final invoices issued on
 cancellation/deletion carry a `-final` suffix, and a timestamp-suffixed
